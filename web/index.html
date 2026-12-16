@@ -2685,7 +2685,8 @@ const Onboard = {
       body = `<h2 class="title-l">공부할 교재를 받아요</h2><p class="body-s muted">${esc(e.name)} · 지금 교재 ${bs.length}권</p>
         <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}</div>`).join('')}
         <button class="pick-row add" data-act="sheet-open" data-v="addbook">${ic('plus')} 교재 추가 (열공노트 교재 · 드라이브 · 휴대폰 파일)</button></div>`;
-      cta = `<button class="btn primary l" data-act="ob-next" ${Store.all.length ? '' : 'disabled'}>${Store.all.length ? '다음' : '교재를 추가해 주세요'}</button>`;
+      const ready = Store.all.length || bs.length;
+      cta = `<button class="btn primary l" data-act="ob-next" ${ready ? '' : 'disabled'}>${ready ? '다음' : '교재를 추가해 주세요'}</button>`;
     } else {
       body = `<h2 class="title-l">준비됐어요! 첫 문제를 풀어 볼까요?</h2><p class="body-s muted">'5분 학습'은 홈에서 언제든 한 번에 시작할 수 있어요. 오답과 복습할 문제를 먼저 골라 ${Quick5.N}문제를 내 줘요.</p>
         <div class="card section"><b>${esc(e.name)}</b><p class="body-s muted">문제 ${Store.all.length.toLocaleString()} · ${Shelf.ddayText(e)}</p></div>`;
@@ -2794,6 +2795,9 @@ const ObExam = {
   }
 };
 document.addEventListener('input', e => { if (e.target.id !== 'ob-q') return; const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); });
+// 첫 실행 '교재 받기' 단계에서 교재를 추가하면(열공노트 교재·드라이브·휴대폰 파일 어디서든) 안내 화면으로 돌아와 다음 단계로
+const shelfCommitOb = Shelf.commit.bind(Shelf);
+Shelf.commit = function (msg) { const r = shelfCommitOb(msg); try { if (Onboard.step === 1 && !load(ONBOARD_KEY, false) && Shelf.booksOf().length) { Onboard.step = 2; UI.sheet = null; UI.go('home'); } } catch (e) {} return r; };
 const homeV47 = V.home;
 V.home = function () {
   if (Store.ready && Onboard.needed()) { if (!Catalog.list && !Catalog.loading && !Catalog.error) Catalog.fetch().then(() => UI.render()); return Onboard.view(); }

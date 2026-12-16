@@ -98,8 +98,7 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   check('exam list from catalog + examples', /샘플 시험/.test(txt()) && /정보처리기사/.test(txt()) && /교재 있음/.test(txt()));
   click(w, '[data-act="ob-exam-name"][data-v="샘플 시험"]'); check('books shown checked', /함께 추가할 교재/.test(txt()) && /기출 샘플/.test(txt()));
   click(w, '[data-act="ob-exam-go"]'); await sleep(200);
-  check('step2 books', /공부할 교재를 받아요/.test(txt()) && Y.Shelf.exam().name === '샘플 시험' && Y.Store.all.length > 0, Y.Shelf.exam().name + ' ' + Y.Store.all.length);
-  click(w, '[data-act="ob-next"]'); check('step3', /첫 문제를 풀어 볼까요/.test(txt()));
+  check('books added → straight to step3', /첫 문제를 풀어 볼까요/.test(txt()) && Y.Shelf.exam().name === '샘플 시험' && Y.Store.all.length > 0, Y.Shelf.exam().name + ' ' + Y.Store.all.length);
   click(w, '[data-act="ob-start"]'); await sleep(50);
   check('quick5 started', Y.UI.view === 'solve' && Y.Free.v4.side?.label === '5분 학습' && Y.Free.v4.side.ids.length === Math.min(10, Y.Store.all.length), Y.UI.view + ' ' + Y.Free.v4.side?.ids.length);
   check('onboard flag saved', w.localStorage.getItem('yeolgong-onboard-v1') === 'true');
