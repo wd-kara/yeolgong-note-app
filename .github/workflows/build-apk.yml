@@ -1,0 +1,59 @@
+name: APK 만들기
+
+# main에 올리면(또는 Actions 탭에서 'Run workflow'를 누르면) APK를 만들어 Releases에 올립니다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 준비 (앱 파일 → www → 안드로이드 프로젝트)
+        run: |
+          npm ci
+          npm run sync-web
+          npx cap sync android
+
+      - name: 버전 정하기
+        id: ver
+        run: |
+          NAME=$(node -p "require('./package.json').version")
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NAME-b${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: APK 빌드
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PygVersionCode=${{ steps.ver.outputs.code }} -PygVersionName=${{ steps.ver.outputs.name }}
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/yeolgong-note-${{ steps.ver.outputs.name }}-b${{ steps.ver.outputs.code }}.apk"
+
+      - name: Releases에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" dist/*.apk \
+            --title "열공노트 ${{ steps.ver.outputs.name }} (빌드 ${{ steps.ver.outputs.code }})" \
+            --notes "휴대폰에서 APK 파일을 받아 설치하세요. 이전 버전 위에 그대로 덮어 설치하면 기록이 유지됩니다." \
+            --target "${{ github.sha }}"

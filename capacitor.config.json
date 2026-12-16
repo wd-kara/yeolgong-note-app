@@ -1,0 +1,16 @@
+{
+  "appId": "kr.yeolgong.note",
+  "appName": "열공노트",
+  "webDir": "www",
+  "backgroundColor": "#F6F7F9",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "auto",
+      "style": "DARK"
+    }
+  }
+}
