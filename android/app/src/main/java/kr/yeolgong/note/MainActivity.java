@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GoogleAuthPlugin.class);   // 앱 전용 구글 로그인
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
