@@ -13,19 +13,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
-
-      - uses: android-actions/setup-android@v3
 
       - name: 준비 (앱 파일 → www → 안드로이드 프로젝트)
         run: |
@@ -45,6 +43,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           ./gradlew assembleRelease --no-daemon -PygVersionCode=${{ steps.ver.outputs.code }} -PygVersionName=${{ steps.ver.outputs.name }}
           mkdir -p ../dist
           cp app/build/outputs/apk/release/app-release.apk "../dist/yeolgong-note-${{ steps.ver.outputs.name }}-b${{ steps.ver.outputs.code }}.apk"
