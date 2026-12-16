@@ -345,6 +345,11 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .ob-dots .on{color:var(--color-brand-default);font-weight:700}.ob-dots .on i{background:var(--color-brand-default);color:var(--color-on-brand)}
 .ob-dots .done i{background:var(--color-brand-subtle);color:var(--color-brand-default)}
 .ob-body .title-l{margin-bottom:6px}
+.report3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:var(--space-12)}.report3 small{font-size:12px;font-weight:500;margin-left:1px}
+.optx{margin:-2px 0 10px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--color-bg-subtle);font-size:14px;line-height:1.6}
+.optx.ok{background:var(--color-feedback-correct-subtle);border-left:3px solid var(--color-feedback-correct)}
+.optx.bad{background:var(--color-feedback-wrong-subtle);border-left:3px solid var(--color-feedback-wrong)}
+details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color-text-tertiary);font-size:13px;cursor:pointer}details.optx>div{padding-bottom:10px}
 </style>
 </head>
 <body>
@@ -368,7 +373,7 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.8.0',
+  version: 'V4.9.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -1055,11 +1060,17 @@ const Type = {
   subject() { return Free.subject === ALL ? (CFG.subjects.find(s => Store.all.some(q => q.subject === s)) || Store.all[0]?.subject || '') : Free.subject; },
   level() { return LEVELS[Store.prefs.typeLevel] ? Store.prefs.typeLevel : 'middle'; },
   orderKey(sub, lv) { return sub + '|' + lv; },
+  SORTS: [['sheet', '출제순'], ['name', '이름순'], ['custom', '직접 순서']],
+  sort() { const v = Store.prefs.typeSort || (Object.keys(Free.v4.typeOrder || {}).length ? 'custom' : 'sheet'); return this.SORTS.some(x => x[0] === v) ? v : 'sheet'; },
   groups(sub = this.subject(), lv = this.level()) {
     const fn = LEVELS[lv][1], m = new Map();
-    Store.all.filter(q => q.subject === sub).sort(ordered).forEach(q => { const k = fn(q); if (!m.has(k)) m.set(k, []); m.get(k).push(q); });
-    const saved = Free.v4.typeOrder[this.orderKey(sub, lv)] || [];
-    const keys = [...m.keys()].sort((a, b) => { const i = saved.indexOf(a), j = saved.indexOf(b); return (i < 0 ? 1e4 : i) - (j < 0 ? 1e4 : j); });
+    // 유형 순서 = 교재 시트에 처음 나온 순서(출제순) · 이름 앞 번호순 · 직접 정한 순서
+    Store.all.forEach(q => { if (q.subject !== sub) return; const k = fn(q); if (!m.has(k)) m.set(k, []); m.get(k).push(q); });
+    for (const qs of m.values()) qs.sort(ordered);
+    const saved = Free.v4.typeOrder[this.orderKey(sub, lv)] || [], mode = this.sort();
+    const keys = [...m.keys()];
+    if (mode === 'name') keys.sort((a, b) => leaf(a).localeCompare(leaf(b), 'ko', { numeric: true }));
+    else if (mode === 'custom') keys.sort((a, b) => { const i = saved.indexOf(a), j = saved.indexOf(b); return (i < 0 ? 1e4 : i) - (j < 0 ? 1e4 : j); });
     return keys.map((k, i) => this.info(k, m.get(k), i));
   },
   info(key, qs, index) {
@@ -1083,7 +1094,7 @@ const Type = {
     const sub = this.subject(), lv = this.level(), keys = this.groups().map(g => g.key), i = keys.indexOf(key), j = i + dir;
     if (i < 0 || j < 0 || j >= keys.length) return;
     [keys[i], keys[j]] = [keys[j], keys[i]];
-    Free.v4.typeOrder[this.orderKey(sub, lv)] = keys; Free.persist();
+    Free.v4.typeOrder[this.orderKey(sub, lv)] = keys; Free.persist(); Store.prefs.typeSort = 'custom'; Store.savePrefs();
   },
   start(key) {
     const g = this.groups().find(x => x.key === key); if (!g) return;
@@ -1516,8 +1527,9 @@ const V = {
       const t = Goal.today(), r = Goal.countRound(), cur = Math.min(r + 1, Goal.plan.config.rounds), rp = Goal.roundProgress(cur);
       goalCard = `<section class="section"><h3>오늘의 목표학습 <button class="link" data-act="qtab" data-v="goal">전체 보기</button></h3><button class="card goal-mini" data-act="qtab" data-v="goal"><div class="row-b"><b>DAY ${String(t.idx + 1).padStart(2, '0')} · ${cur}회독 진행</b><span class="caption tert">${t.day}</span></div>${this.bar(pct(rp.done, rp.n))}<div class="row-b body-s muted" style="margin-top:8px"><span>기본 학습 ${t.base.length}문제${t.late ? ` (이월 ${t.late})` : ''} · 복습 ${t.reviews.length}문제</span><span>${Goal.session?.paused ? '중단한 학습 있음' : ''}</span></div></button></section>`;
     }
-    const cont = side ? { title: side.label || '바로 풀기', sub: `${side.study === 'reading' ? '회독 모드' : '문제풀이 모드'} · 문제 ${Math.min(side.pos + 1, side.ids.length)} / ${side.ids.length}`, p: pct(side.pos, side.ids.length), act: 'resume-side' }
-      : Goal.session && !Goal.session.paused ? { title: `목표학습 · DAY ${Goal.plan.days.indexOf(Goal.session.day) + 1} ${Goal.session.kind === 'base' ? '기본 학습' : '복습'}`, sub: `문제 ${Goal.session.pos + 1} / ${Goal.session.tasks.length}`, p: pct(Goal.session.pos, Goal.session.tasks.length), act: 'resume-goal' }
+    const last = LastRun.get(), useSide = side && (!last || last === 'side'), useGoal = Goal.session && !Goal.session.paused && (!last || last === 'goal' || !side);
+    const cont = useSide ? { title: side.label || '바로 풀기', sub: `${side.study === 'reading' ? '회독 모드' : '문제풀이 모드'} · 문제 ${Math.min(side.pos + 1, side.ids.length)} / ${side.ids.length}`, p: pct(side.pos, side.ids.length), act: 'resume-side' }
+      : useGoal ? { title: `목표학습 · DAY ${Goal.plan.days.indexOf(Goal.session.day) + 1} ${Goal.session.kind === 'base' ? '기본 학습' : '복습'}`, sub: `문제 ${Goal.session.pos + 1} / ${Goal.session.tasks.length}`, p: pct(Goal.session.pos, Goal.session.tasks.length), act: 'resume-goal' }
       : { title: `${f.subject === ALL ? '전체 과목' : f.subject} · ${f.setTotal() > 1 ? `세트 ${f.setIndex + 1} / ${f.setTotal()}` : ORDER_NAMES[f.mode]}${f.review ? ' · 오답 복습' : ''}`, sub: `${f.study === 'reading' ? '회독 모드' : '문제풀이 모드'} · 문제 ${Math.min(f.pos + 1, fq)} / ${fq}${f.study === 'quiz' && c.answered ? ' · 정답률 ' + c.rate + '%' : ''}`, p: pct(fdone, fq), act: 'continue-free' };
     const tg = Type.groups(), tn = Type.nextGroup(tg);
     const studiedN = Store.all.filter(studied).length;
@@ -1571,6 +1583,7 @@ const V = {
       <div class="chips scroll" style="margin-top:16px">${subs.map(s => `<button class="chip ${sub === s ? 'on' : ''}" data-act="type-subject" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <section class="card section type-head"><span class="ico-box">${ic('layers')}</span><span class="grow"><b>${esc(sub)} · ${gs.length}개 유형</b><span class="body-s muted">같은 유형을 모아 연도순으로 풀어요. 유형마다 회독 수를 따로 세요.</span></span></section>
       <section class="section"><h3>묶음 기준</h3><div class="seg">${Object.entries(LEVELS).map(([k, [l]]) => `<button data-act="type-level" data-v="${k}" class="${lv === k ? 'on' : ''}">${l}</button>`).join('')}</div></section>
+      <section class="section"><h3>정렬</h3><div class="seg">${Type.SORTS.map(([k, l]) => `<button data-act="type-sort" data-v="${k}" class="${Type.sort() === k ? 'on' : ''}">${l}</button>`).join('')}</div></section>
       <section class="section"><h3>풀이 순서 <button class="link" data-act="edit">${edit ? '완료' : '순서 편집'}</button></h3>
         <div class="card list-card">${gs.map((g, i) => `<div class="type-row ${nx && g.key === nx.key ? 'now' : ''}">
           <span class="num-badge ${g.state}">${g.state === 'done' ? ic('check') : i + 1}</span>
@@ -1640,6 +1653,12 @@ const V = {
     if (selfGrade) return `<div class="card subj-mine"><span class="caption tert">내 답</span><p>${UI.subjText ? esc(UI.subjText) : '<span class="tert">(입력 안 함)</span>'}</p></div><div class="verdict">모범답안 · ${label}</div><p class="note" style="margin:8px 0 0">내 답이 맞았나요? 스스로 채점해 주세요.</p>`;
     return `<textarea class="input subj-in" id="subj-in" rows="3" placeholder="답을 입력하세요 (비워 두고 '답 확인'을 누르면 정답을 보고 스스로 채점해요)" ${Rec.busy ? 'disabled' : ''}>${esc(UI.subjText || '')}</textarea>`;
   },
+  // V4.9: 정답 확인 후 보기 바로 아래에 그 보기의 해설 (정답·내 선택은 펼침, 나머지는 눌러서 보기)
+  optExp(q, i, ok, mine, hl) {
+    const t = q.explanations?.[i]; if (!t) return '';
+    const body = mark(t, hl.gpt), cls = ok ? 'ok' : mine ? 'bad' : '';
+    return ok || mine ? `<div class="optx ${cls}">${body}</div>` : `<details class="optx"><summary>해설 보기</summary><div>${body}</div></details>`;
+  },
   solve() {
     const x = this.ctx();
     if (!x) return UI.p.runner === 'goal' ? this.goalDone() : UI.p.runner === 'side' ? (Side.s?.kind === 'type' ? this.typeDone() : this.sideDone()) : this.result();
@@ -1650,8 +1669,8 @@ const V = {
     const opts = subj ? this.subjBox(q, reveal, selfGrade, label) : order.map((i, j) => {
       const ok = isCorrect(q, i + 1), mine = answered && sel === i + 1;
       const cls = reveal && ok ? 'correct' : mine ? 'wrong' : !reveal && pick === i + 1 ? 'sel' : '';
-      return `<button class="opt ${cls}" data-act="pick" data-v="${i + 1}" ${reveal || Rec.busy ? 'disabled' : ''} aria-pressed="${pick === i + 1}"><span class="no">${j + 1}</span><span class="tx">${show ? mark(q.options[i], hl.options?.[i]) : esc(q.options[i])}</span>${reveal && ok ? '<span class="st">정답</span>' : mine ? '<span class="st">내 선택</span>' : ''}</button>`;
-    }).join('');
+      return `<button class="opt ${cls}" data-act="pick" data-v="${i + 1}" ${reveal || Rec.busy ? 'disabled' : ''} aria-pressed="${pick === i + 1}"><span class="no">${j + 1}</span><span class="tx">${show ? mark(q.options[i], hl.options?.[i]) : esc(q.options[i])}</span>${reveal && ok ? '<span class="st">정답</span>' : mine ? '<span class="st">내 선택</span>' : ''}</button>${reveal ? this.optExp(q, i, ok, mine, hl) : ''}`;
+    }).join('') + (reveal && !subj && q.reference ? `<p class="ref">${esc(q.reference)}</p>` : '');
     const histLine = x.runner === 'goal'
       ? `목표학습 회독 ${gr.read || 0} · 정답 ${gr.correct || 0} · 오답 ${gr.wrong || 0} · 연속 정답 ${gr.streak || 0}`
       : `회독 ${totalRead(h)} · <span class="ok-t">정답 ${h.correct}</span> · <span class="bad-t">오답 ${h.wrong}${h.unanswered ? ` (미응답 ${h.unanswered})` : ''}</span> · 정답률 ${rateOf(h) === null ? '—' : rateOf(h) + '%'} · 연속 정답 ${h.streak}${h.legacy ? ' · 구버전 오답 이력' : ''}`;
@@ -1660,7 +1679,6 @@ const V = {
       : sel === null ? `<div class="verdict no">미응답 오답 · 정답 ${label}</div>` : isCorrect(q, sel) ? `<div class="verdict ok">${ic('check')} 정답이에요 · ${label}</div>` : `<div class="verdict no">오답이에요 · 정답은 ${label}</div>`;
     const expl = show ? `<div class="legend"><span class="u-good">올바른 핵심</span><span class="u-bad">잘못된 핵심</span></div>
       ${(q.keywords || []).length ? `<div class="kw"><span class="caption tert">핵심 키워드</span><div class="chips">${q.keywords.map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</div></div>` : ''}
-      ${subj ? '' : `<details class="acc" open><summary>선지별 해설</summary><div class="in">${order.map((i, j) => `<div class="exrow ${isCorrect(q, i + 1) ? 'ans' : ''}"><b>${MARKS[j]}</b><div>${q.explanations[i] ? mark(q.explanations[i], hl.gpt) : '미등록'}</div></div>`).join('')}${q.reference ? `<p class="ref">${esc(q.reference)}</p>` : ''}</div></details>`}
       <details class="acc" open><summary>${subj ? '해설' : '교재 원문 해설'} <span class="caption tert">PDF 전사</span></summary><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${q.explanationText ? mark(q.explanationText, hl.original) : 'PDF 원문 해설이 등록되지 않았어요.'}</div><p class="ref">${esc(q.source)} (인쇄 페이지)</p></div></details>` : '';
     const ty = x.type, segs = ty ? `<div class="row-b"><span class="caption brand-t">${esc(ty.label)}</span><span class="caption tert">${ty.typeIndex + 1} / ${ty.typeTotal} 유형</span></div><div class="segs">${Array.from({ length: ty.typeTotal }, (_, i) => `<i class="${i < ty.typeIndex ? 'done' : i === ty.typeIndex ? 'cur' : ''}">${i === ty.typeIndex ? `<b style="width:${pct(x.pos, x.total)}%"></b>` : ''}</i>`).join('')}</div>`
       : `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span>${x.runner === 'goal' ? '<button class="link" data-act="goal-pause">학습 중단 · 저장</button>' : ''}</div>${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;
@@ -1942,6 +1960,7 @@ const ACT = {
   'type-subject': v => { Free.setSubject(v); UI.render(); },
   'type-level': v => { Store.prefs.typeLevel = v; Store.savePrefs(); },
   'type-move': (v, el) => Type.move(v, Number(el.dataset.d)),
+  'type-sort': v => { Store.prefs.typeSort = v; Store.savePrefs(); if (v === 'custom') UI.edit = true; },
   'type-start': v => Type.start(v),
   'type-go': v => { Store.prefs.typeLevel = 'middle'; Store.savePrefs(); const sub = v.split(' / ')[0]; if (Free.subject !== sub) Free.setSubject(sub); Type.start(v); },
   edit: () => { UI.edit = !UI.edit; },
@@ -2358,6 +2377,40 @@ CHANGE['imp-file'] = async el => {
 /* ── 8-C. V4.8 홈: 5분 학습 · 오늘 할 양 · 첫 실행 안내 ──────────
    홈 화면 위쪽 '오늘' 카드와 처음 쓰는 사람을 위한 3단계 안내입니다.
    문제 고르는 규칙은 Quick5.RULES 순서만 바꾸면 돼요. */
+// 학습 리포트: 날짜별 푼 문제·정답·공부 시간을 이 기기에 모아요 (홈 3칸)
+const DayLog = {
+  KEY: 'yeolgong-daylog', GAP: 180, last: 0,
+  all() { return load(this.KEY, {}); },
+  add(ev) {
+    if (ev.action !== 'answer' && ev.action !== 'read') return;
+    const now = Date.now(), gap = this.last && now - this.last < 600000 ? Math.min(this.GAP, (now - this.last) / 1000) : 30; this.last = now;
+    const m = this.all(), d = localDay(), r = m[d] || (m[d] = { n: 0, a: 0, c: 0, sec: 0 }), q = Store.byId.get(ev.questionId);
+    r.n++; r.sec = Math.round(r.sec + gap);
+    if (ev.action === 'answer' && !ev.skip) { r.a++; if (q && ev.selected != null && isCorrect(q, ev.selected)) r.c++; }
+    const keep = Object.keys(m).sort().slice(-120); store(this.KEY, Object.fromEntries(keep.map(k => [k, m[k]])));
+  },
+  dayKey(off) { const t = new Date(); t.setDate(t.getDate() - off); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); },
+  report() {
+    const m = this.all(), today = m[this.dayKey(0)] || { sec: 0, n: 0 };
+    let streak = 0; for (let i = today.n ? 0 : 1; i < 400 && m[this.dayKey(i)]?.n; i++) streak++;
+    let a = 0, c = 0; for (let i = 0; i < 7; i++) { const r = m[this.dayKey(i)]; if (r) { a += r.a; c += r.c; } }
+    return { min: Math.round(today.sec / 60), n: today.n, streak, rate: a ? Math.round(c * 100 / a) : null };
+  },
+  tiles() {
+    const r = this.report();
+    return `<div class="tiles report3"><div class="tile"><b>${r.min}<small>분</small></b><span>오늘 공부 · ${r.n}문제</span></div><div class="tile"><b>${r.streak}<small>일</small></b><span>연속 학습</span></div><div class="tile ${r.rate === null ? '' : r.rate >= 60 ? 'correct' : 'wrong'}"><b>${r.rate === null ? '—' : r.rate + '<small>%</small>'}</b><span>이번 주 정답률</span></div></div>`;
+  }
+};
+const recSubmitV47 = Rec.submit;
+Rec.submit = function (event, onSuccess) { const ok = recSubmitV47.call(this, event, onSuccess); if (ok) try { DayLog.add(event); } catch (e) {} return ok; };
+// 이어서 학습 = 이 시험에서 마지막으로 푼 학습 (자율·바로 풀기/유형·목표학습)
+const LastRun = {
+  KEY: 'yeolgong-last-run',
+  get() { return load(this.KEY, {})[Shelf.data.current] || null; },
+  set(r) { const m = load(this.KEY, {}); m[Shelf.data.current] = r; store(this.KEY, m); }
+};
+const uiGoV47 = UI.go;
+UI.go = function (view, p = {}) { if (view === 'solve' && p.runner) LastRun.set(p.runner); return uiGoV47.call(this, view, p); };
 const Quick5 = {
   N: 10, // 한 번에 풀 문제 수 (약 5분)
   // 앞 규칙부터 채우고, 규칙마다 최대 개수(max)까지만 넣어요
@@ -2441,11 +2494,13 @@ const homeV47 = V.home;
 V.home = function () {
   if (Store.ready && Onboard.needed()) return Onboard.view();
   const r = homeV47.call(this); if (!Store.all.length) return r;
-  r.html = r.html.replace('<section class="card continue">', Today.card() + '<section class="card continue">');
+  r.html = r.html.replace('<section class="card continue">', Today.card() + DayLog.tiles() + '<section class="card continue">');
   return r;
 };
 Object.assign(ACT, {
   quick5: () => Quick5.start(),
+  // 풀이 중 닫기: 끝나기 전이면 한 번 확인 (기록·위치는 저장돼요)
+  'solve-close': () => { const x = V.ctx(); if (x && !(x.done && x.pos === x.total - 1) && (x.pos > 0 || x.done)) UI.confirm('학습을 멈출까요?', '여기까지 푼 기록과 위치는 저장돼요. 홈의 이어서 학습에서 이 문제부터 다시 풀 수 있어요.', '나가기', () => backFromSolve(), false); else backFromSolve(); },
   'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
   'ob-next': () => { Onboard.step = Math.min(2, Onboard.step + 1); },
   'ob-skip': () => { Onboard.done(); },
@@ -2455,7 +2510,7 @@ NO_RENDER.add('quick5'); NO_RENDER.add('ob-start');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 
-window.YG = { Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
+window.YG = { Type, Side, DayLog, LastRun, Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */
 function boot(data) {

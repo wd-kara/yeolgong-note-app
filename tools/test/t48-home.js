@@ -112,5 +112,20 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   const qs = Y.Store.all; Y.Store.history[qs[5].id] = { wrong: 2 }; w.localStorage.setItem('x', 1);
   const ids = Y.Quick5.pick().map(q => q.id);
   check('wrong first', ids[0] === qs[5].id && ids.length === Math.min(10, qs.length), ids.slice(0, 3).join(','));
+
+  // V4.9: 보기 아래 해설 · 유형 정렬 · 학습 리포트 · 나가기 확인
+  Y.Quick5.start(); await sleep(20);
+  const opt = w.document.querySelector('[data-act="pick"]'); opt.click(); click(w, '[data-act="check"]'); await sleep(50);
+  check('inline option explanations', w.document.querySelectorAll('.optx').length >= 1 && !/선지별 해설/.test(txt()), w.document.querySelectorAll('.optx').length);
+  check('daylog counted', Y.DayLog.report().n === 1 && Y.DayLog.report().streak === 1, JSON.stringify(Y.DayLog.report()));
+  click(w, '[data-act="next"]'); await sleep(50); click(w, '[data-act="solve-close"]');
+  check('exit confirm', Y.UI.sheet?.type === 'confirm'); click(w, '[data-act="sheet-ok"]'); await sleep(20);
+  check('left solve', Y.UI.view !== 'solve', Y.UI.view);
+  Y.UI.go('home'); check('home report tiles', !!w.document.querySelector('.report3'));
+  check('last run = side', Y.LastRun.get() === 'side');
+  Y.UI.go('question', { tab: 'type' }); const names = () => Y.Type.groups().map(g => g.label);
+  click(w, '[data-act="type-sort"][data-v="name"]'); const nm = names();
+  check('type sort name', JSON.stringify(nm) === JSON.stringify([...nm].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))), nm.slice(0, 3).join('|'));
+  click(w, '[data-act="type-sort"][data-v="sheet"]'); check('type sort sheet', Y.Type.sort() === 'sheet');
   console.log('errors:', errs);
 })();
