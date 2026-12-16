@@ -860,7 +860,7 @@ const Catalog = {
 
 /* ── 3. 자율학습 (V1.1.1 출제·세트·위치 저장 로직 이식) ─────────── */
 const STATUS_NAMES = { all: '전체', new: '미학습', wrong: '오답 이력 있음', correct: '정답 이력 있음' };
-const ORDER_NAMES = { ordered: '순서대로', random: '랜덤', wrong: '오답 복습' };
+const ORDER_NAMES = { ordered: '순서대로', type: '유형순 · 최신 연도부터', random: '랜덤', wrong: '오답 복습' };
 const Free = {
   subject: ALL, mode: 'ordered', study: 'quiz',
   expanded: load(CFG.keys.expanded, true) !== false,
@@ -905,6 +905,7 @@ const Free = {
   sortPool(list, m) {
     list.sort(m === 'wrong' ? (a, b) => hist(b).wrong - hist(a).wrong || Number(hist(b).legacy) - Number(hist(a).legacy) || ordered(a, b) : ordered);
     if (m === 'random') shuffleArr(list);
+    if (m === 'type') { const rank = new Map(); Type.groups(ALL).forEach(g => g.qs.forEach(q => rank.set(q.id, rank.size))); list.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)); } // 유형 순서 → 유형 안 최신 연도부터
     return list;
   },
   start(m, resetBoth = true) {
@@ -1087,7 +1088,7 @@ Free.applied = Free.defaults();
 const LEVELS = { major: ['대분류', majorOf], middle: ['중분류', middleOf], topic: ['세부유형', topicOf] };
 const passes = q => totalRead(hist(q));
 const Type = {
-  subject() { return Free.subject === ALL ? (CFG.subjects.find(s => Store.all.some(q => q.subject === s)) || Store.all[0]?.subject || '') : Free.subject; },
+  subject() { return Free.subject; }, // 전체(ALL)면 모든 과목의 유형
   level() { return LEVELS[Store.prefs.typeLevel] ? Store.prefs.typeLevel : 'middle'; },
   orderKey(sub, lv) { return sub + '|' + lv; },
   SORTS: [['sheet', '출제순'], ['name', '이름순'], ['custom', '직접 순서']],
@@ -1095,8 +1096,9 @@ const Type = {
   groups(sub = this.subject(), lv = this.level()) {
     const fn = LEVELS[lv][1], m = new Map();
     // 유형 순서 = 교재 시트에 처음 나온 순서(출제순) · 이름 앞 번호순 · 직접 정한 순서
-    Store.all.forEach(q => { if (q.subject !== sub) return; const k = fn(q); if (!m.has(k)) m.set(k, []); m.get(k).push(q); });
-    for (const qs of m.values()) qs.sort(ordered);
+    Store.all.forEach(q => { if (sub !== ALL && q.subject !== sub) return; const k = fn(q); if (!m.has(k)) m.set(k, []); m.get(k).push(q); });
+    // 출제 순서 = 유형 순서 → 유형 안에서는 최근 출제연도가 먼저
+    for (const qs of m.values()) qs.sort(ordered).reverse();
     const saved = Free.v4.typeOrder[this.orderKey(sub, lv)] || [], mode = this.sort();
     const keys = [...m.keys()];
     if (mode === 'name') keys.sort((a, b) => leaf(a).localeCompare(leaf(b), 'ko', { numeric: true }));
@@ -1610,11 +1612,12 @@ const V = {
   typePanel() {
     const sub = Type.subject(), lv = Type.level(), gs = Type.groups(), nx = Type.nextGroup(gs), edit = UI.edit;
     const remain = nx ? gs.filter(g => g.min === nx.min).reduce((s, g) => s + g.need.length, 0) : 0;
-    const subs = CFG.subjects.filter(s => Store.all.some(q => q.subject === s));
+    const subs = [ALL, ...CFG.subjects.filter(s => Store.all.some(q => q.subject === s))];
     return { html: `
       <div class="chips scroll" style="margin-top:16px">${subs.map(s => `<button class="chip ${sub === s ? 'on' : ''}" data-act="type-subject" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-      <section class="card section type-head"><span class="ico-box">${ic('layers')}</span><span class="grow"><b>${esc(sub)} · ${gs.length}개 유형</b><span class="body-s muted">같은 유형을 모아 연도순으로 풀어요. 유형마다 회독 수를 따로 세요.</span></span></section>
+      <section class="card section type-head"><span class="ico-box">${ic('layers')}</span><span class="grow"><b>${esc(sub)} · ${gs.length}개 유형</b><span class="body-s muted">유형 순서대로, 유형 안에서는 최근 출제연도부터 풀어요. 유형마다 회독 수를 따로 세요.</span></span></section>
       <section class="section"><h3>묶음 기준</h3><div class="seg">${Object.entries(LEVELS).map(([k, [l]]) => `<button data-act="type-level" data-v="${k}" class="${lv === k ? 'on' : ''}">${l}</button>`).join('')}</div></section>
+      <button class="card type-mini section" data-act="type-quick" ${gs.length ? '' : 'disabled'}><span class="ico-box">${ic('book')}</span><span class="grow"><b>유형당 1문제 · 빠른 이론</b><span class="body-s muted">${gs.length}개 유형을 1문제씩 풀고, 풀 때마다 그 유형 핵심 정리를 같이 봐요</span></span>${ic('chev', 'tert')}</button>
       <section class="section"><h3>정렬</h3><div class="seg">${Type.SORTS.map(([k, l]) => `<button data-act="type-sort" data-v="${k}" class="${Type.sort() === k ? 'on' : ''}">${l}</button>`).join('')}</div></section>
       <section class="section"><h3>풀이 순서 <button class="link" data-act="edit">${edit ? '완료' : '순서 편집'}</button></h3>
         <div class="card list-card">${gs.map((g, i) => `<div class="type-row ${nx && g.key === nx.key ? 'now' : ''}">
@@ -1727,6 +1730,7 @@ const V = {
       <p class="hist">${histLine}<br><span class="tert">${sum}</span></p>
       ${changed ? '<p class="note" style="margin:0 0 8px">선지 순서 변경 적용 · 문제 번호 및 채점 기준은 유지</p>' : ''}
       <p class="question">${String(q.number).padStart(2, '0')}. ${esc(q.question)}</p>${opts}${verdict}
+      ${reveal && x.runner === 'side' && Side.s?.groupOf?.[q.id] ? Theory.block(Side.s.groupOf[q.id], q) : ''}
       ${reveal ? `<button class="btn ghost sm" data-act="explain-toggle" aria-expanded="${show}">${show ? '해설 닫기 −' : '해설 보기 ＋'}</button>` : ''}${expl}
       ${Rec.error && Rec.pending ? '<div class="banner bad">기록 저장을 완료하지 못했어요. 같은 기록을 다시 저장해요.<button data-act="rec-retry">저장 재시도</button></div>' : ''}
       <div class="card flag-card"><label class="toggle"><span><b>다시 풀기 · 집중 복습 대상</b><span class="caption tert">목표학습 복습과 오답노트에 반영돼요</span></span><input type="checkbox" data-act-change="flag" ${getFlag(q.id) ? 'checked' : ''}></label><button class="link" data-act="list-add-one">${Free.v4.list.includes(q.id) ? '학습리스트에 담김' : '학습리스트에 담기'}</button></div>
@@ -2683,6 +2687,13 @@ const Onboard = {
    나중에 교재 '이론' 탭 글이 생기면 Theory.custom(key)에서 그 글을 맨 위에 보여 주면 돼요. */
 const Theory = {
   custom: () => '', // 교재 이론 탭 (다음 단계)
+  // 풀이 화면용 (유형당 1문제): 정답 확인 뒤 그 유형의 핵심 키워드 · 다른 문제 해설까지 펼쳐 보기
+  block(key, q) {
+    const lv = Side.s?.level || Type.level(), g = Type.groups(ALL, lv).find(x => x.key === key); if (!g) return '';
+    const n = this.note(g), other = n.facts.filter(f => f.q !== q);
+    return `<section class="card th-card section"><b>이 유형 핵심 정리 · ${esc(g.label)}</b>${n.kw.length ? `<div class="chips" style="margin-top:8px">${n.kw.slice(0, 10).map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</div>` : ''}
+      ${other.length ? `<details class="optx" open><summary>같은 유형 다른 문제 해설 ${other.length}개</summary><div>${other.slice(0, 12).map(f => `<p class="th-fact">${mark(f.t, (f.q.highlights || {}).gpt)}</p>`).join('')}</div></details>` : '<p class="caption tert" style="margin-top:6px">이 유형 문제는 이것 하나예요.</p>'}</section>`;
+  },
   note(g) {
     const kw = new Map(), facts = [], seen = new Set();
     for (const q of g.qs) {
@@ -2812,6 +2823,13 @@ Object.assign(ACT, {
     };
     if (!Rec.submit({ action: 'reset', subject: '*' }, wipe)) wipe();
   }),
+  'type-year': v => { Store.prefs.typeYear = v; Store.savePrefs(); },
+  'type-quick': () => {
+    const gs = Type.groups(), groupOf = {}, ids = [];
+    for (const g of gs) { const q = g.qs.find(x => !studied(x)) || g.qs.find(isWrong) || g.qs[0]; if (q) { ids.push(q.id); groupOf[q.id] = g.key; } }
+    if (!ids.length) { UI.toast('풀 문제가 없어요'); return; }
+    Side.begin({ kind: 'quick', ids, groupOf, level: Type.level(), label: `유형당 1문제 · ${Type.subject() === ALL ? '전체' : Type.subject()}`, study: 'quiz' });
+  },
   'theory-open': v => UI.go('theoryGroup', { key: v }),
   'th-toggle': v => { const o = UI.thOpen || (UI.thOpen = new Set()); o.has(v) ? o.delete(v) : o.add(v); },
   'theory-back': () => UI.go('theory'),
@@ -2826,7 +2844,7 @@ Object.assign(ACT, {
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go'); NO_RENDER.add('theory-open'); NO_RENDER.add('theory-back'); NO_RENDER.add('theory-solve');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go'); NO_RENDER.add('theory-open'); NO_RENDER.add('theory-back'); NO_RENDER.add('theory-solve'); NO_RENDER.add('type-quick');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 
