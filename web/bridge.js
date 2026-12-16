@@ -25,6 +25,8 @@ const ls = {
 };
 if (new URLSearchParams(location.search).has('reset')) { ls.del(K.url); ls.del(K.key); }
 const CLOUD = window.YG_CLOUD || null;                         // APK에서만 있음
+// 4.4 이하에서 넣어 둔 서버 주소(관리자 키 없음)는 4.5부터 쓸 수 없어 내 드라이브 모드로 옮김
+if (CLOUD && localStorage.getItem(K.url) && !ls.get(K.key, '')) ls.del(K.url);
 const ownerUrl = () => { const c = String(CFG.execUrl || '').trim(); return VALID.test(c) ? c : (localStorage.getItem(K.url) || ''); };
 const publicUrl = () => { const c = String(CFG.publicUrl || '').trim(); return VALID.test(c) ? c : ''; };
 const mode = () => (CLOUD && !ownerUrl() ? 'cloud' : 'server');
