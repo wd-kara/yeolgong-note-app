@@ -350,6 +350,13 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .ob-dots .on{color:var(--color-brand-default);font-weight:700}.ob-dots .on i{background:var(--color-brand-default);color:var(--color-on-brand)}
 .ob-dots .done i{background:var(--color-brand-subtle);color:var(--color-brand-default)}
 .ob-body .title-l{margin-bottom:6px}
+.ex-chips{margin:0 0 var(--space-12)}.chip.dark{background:var(--color-text-primary);color:var(--color-bg-surface)}.chip.round{width:36px;padding:0;justify-content:center;border-radius:50%}
+.ex-tag{display:inline-block;align-self:flex-start;font-size:12px;font-weight:600;color:var(--color-brand-default);background:var(--color-brand-subtle);border-radius:6px;padding:2px 8px;margin-bottom:4px}.ex-tag.on-brand{background:rgba(255,255,255,.2);color:inherit;margin:0 0 0 4px}
+.sl-card{position:relative;display:block;padding:16px 16px 14px;margin-bottom:10px}.sl-main{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding-right:36px}.sl-main .grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sl-card .star{position:absolute;top:14px;right:10px}.star.on svg{color:#F5B400;fill:#F5B400}.sl-card .sl-bar{margin-top:12px}
+.sl-new{width:100%;border-style:dashed;color:var(--color-brand-default);font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px}
+.sl-big{padding:16px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}.sl-tokens .chip{min-height:28px;font-size:12px}.sl-big .link{display:inline-flex;align-items:center;font-weight:600}
+.sl-small{display:flex;align-items:center;gap:4px;padding:12px 8px 12px 16px;margin-bottom:8px}.sl-small .grow{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}
 .sl-row{display:flex;align-items:center;gap:4px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--color-border-default)}.sl-row:last-child{border-bottom:0}
 .sl-row>.grow{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}.sl-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-tag{align-self:flex-start;font-size:11px;font-weight:700;color:var(--color-brand-default);background:var(--color-brand-subtle);border-radius:6px;padding:1px 6px}
@@ -384,7 +391,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.10.0',
+  version: 'V4.11.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -1450,7 +1457,7 @@ const ICON = {
   desk: '<circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>', back: '<path d="m15 5-7 7 7 7"/>', grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', pause: '<path d="M9 5v14M15 5v14"/>', layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
-  play: '<path d="M7 4v16l13-8z"/>', chev: '<path d="m9 5 7 7-7 7"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12 5 5 9-10"/>', sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/>'
+  play: '<path d="M7 4v16l13-8z"/>', filter: '<path d="M4 5h16l-6 8v5l-4 2v-7z"/>', note: '<rect x="5" y="4" width="14" height="16" rx="2"/>', book: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/>', chev: '<path d="m9 5 7 7-7 7"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12 5 5 9-10"/>', sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/>'
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="${n === 'star' && cls.includes('fill') ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 const TABS = [['home', '홈'], ['question', '학습'], ['wrong', '오답노트'], ['stats', '통계'], ['desk', '내 책상']];
@@ -1561,9 +1568,10 @@ const V = {
   question() {
     const tab = UI.qtab || (Goal.mode === 'goal' && Goal.plan ? 'goal' : 'free');
     if (tab === 'mine') return SL.page.call(this);
-    const seg = `<div class="seg" role="tablist">${[['mine', '내 학습'], ['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    // 학습카드 설정 화면 (학습카드 추가 → 자율·유형별·목표). 위 탭으로 학습 방식을 바꿀 수 있어요
+    const seg = `<div class="seg" role="tablist">${[['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const r = tab === 'goal' ? this.goalPanel() : tab === 'type' ? this.typePanel() : this.freePanel();
-    return { html: `${this.top('문제')}${seg}${r.html}`, cta: r.cta };
+    return { html: `${this.top(UI.slAdd ? '학습카드 추가' : '학습 설정', { back: 'sl-back' })}${seg}${r.html}`, cta: r.cta };
   },
   freePanel() {
     const f = Free, a = f.applied, n = f.pool.length, done = f.completedIds.size, c = f.counts(), reading = f.study === 'reading', sn = reading ? f.readIds.size : c.answered;
@@ -2415,69 +2423,121 @@ const DayLog = {
 };
 const recSubmitV47 = Rec.submit;
 Rec.submit = function (event, onSuccess) { const ok = recSubmitV47.call(this, event, onSuccess); if (ok) try { DayLog.add(event); } catch (e) {} return ok; };
-/* 저장한 학습 (학습 탭 '내 학습'): 시작한 학습을 시험별로 자동 저장, 별표로 고정, 눌러서 그 자리부터 이어 풀기 */
+/* 학습카드 (시안 V5 01 홈 · 02 학습카드 관리)
+   - 시작한 학습은 '최근 학습'에 자동으로 쌓이고(시험별, 최대 30개), 별표 = '저장한 학습'으로 고정
+   - 자율학습·목표학습은 지금 시험의 진행 상태 그대로 카드 한 장, 나머지(학습리스트·오답·유형·5분 학습)는 멈춘 자리까지 저장
+   - 카드 저장소: { 시험id: [ { id, title, rename, star, at, kind, snap } ] } */
 const SL = {
-  KEY: 'yeolgong-saved-study', MAX: 12,
+  KEY: 'yeolgong-saved-study', MAX: 30,
   all() { return load(this.KEY, {}); },
-  list() { return (this.all()[Shelf.data.current] || []); },
-  save(list) { const m = this.all(); m[Shelf.data.current] = list; store(this.KEY, m); },
+  list(ex = Shelf.data.current) { return this.all()[ex] || []; },
+  save(list, ex = Shelf.data.current) { const m = this.all(); m[ex] = list; store(this.KEY, m); },
   sideId: s => 'side:' + (s.kind || '') + ':' + (s.label || ''), // 같은 이름의 학습은 최신 것 하나만
-  // 지금 진행 중인 바로 풀기 계열(학습리스트·오답·유형·5분 학습…)을 목록에 저장
-  keepSide() {
-    const s = Free.v4.side; if (!s || !s.ids?.length) return;
-    const id = this.sideId(s), list = this.list(), old = list.find(c => c.id === id);
-    const card = { id, title: (old && old.rename) || s.label || '바로 풀기', rename: old?.rename || '', star: !!old?.star, at: Date.now(), snap: JSON.parse(JSON.stringify(s)) };
-    const rest = list.filter(c => c.id !== id), out = [card, ...rest];
-    let n = 0; this.save(out.filter(c => c.star || ++n <= this.MAX));
+  meta(id, ex) { return this.list(ex).find(c => c.id === id) || {}; },
+  upsert(card, ex = Shelf.data.current) {
+    const list = this.list(ex), old = list.find(c => c.id === card.id) || {};
+    const out = [{ ...old, ...card, star: card.star ?? !!old.star, rename: old.rename || '' }, ...list.filter(c => c.id !== card.id)];
+    let n = 0; this.save(out.filter(c => c.star || ++n <= this.MAX), ex);
   },
-  resume(id) {
-    const c = this.list().find(x => x.id === id); if (!c) return;
-    const cur = Free.v4.side;
-    if (!(cur && this.sideId(cur) === id)) { this.keepSide(); Free.v4.side = JSON.parse(JSON.stringify(c.snap)); Free.persist(); }
+  keepSide() { const s = Free.v4.side; if (s && s.ids?.length) this.upsert({ id: this.sideId(s), kind: 'side', title: s.label || '바로 풀기', at: LastRun.at('side') || Date.now(), snap: JSON.parse(JSON.stringify(s)) }); },
+  touch(runner) { if (runner === 'side') this.keepSide(); else if (runner === 'free' || runner === 'goal') this.upsert({ id: runner, kind: runner, at: Date.now() }); },
+  when(t) {
+    if (!t) return ''; const d = new Date(t), now = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const days = Math.round((stamp(localDay()) - stamp(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))) / DAY);
+    return days === 0 ? '오늘 ' + hm : days === 1 ? '어제 ' + hm : (d.getMonth() + 1) + '/' + d.getDate();
+  },
+  freeName() { const f = Free, a = f.applied; return ['자율학습', f.subject === ALL ? '전체 과목' : f.subject, f.review || f.mode === 'wrong' ? '오답만' : '', ORDER_NAMES[f.mode], ...a.paths.map(p => leaf(p.topic || p.middle || p.major)).slice(0, 2), a.years.length ? a.years.join('·') + '년' : '', a.bookmark ? '중요문제' : '', a.limit === 'all' ? '' : a.limit + '문제'].filter((x, i, s) => x && s.indexOf(x) === i).join(' · '); },
+  // 카드 목록 (ex = 'all'이면 모든 시험). 지금 시험의 자율·목표는 실시간 상태로 만들어요
+  cards(ex = 'all') {
+    const cur = Shelf.data.current, out = [];
+    const exams = ex === 'all' ? Shelf.data.exams.map(e => e.id) : [ex];
+    for (const eid of exams) {
+      if (!Shelf.exam(eid)) continue;
+      const live = eid === cur && Store.ready, side = live ? Free.v4.side : null, sideId = side && this.sideId(side);
+      if (live) {
+        const f = Free, fq = f.queue.length, done = f.study === 'reading' ? f.readIds.size : Object.keys(f.answers).length, c = f.counts(), m = this.meta('free', eid);
+        out.push({ ex: eid, id: 'free', kind: 'free', icon: 'filter', auto: this.freeName(), sub: `${Math.min(f.pos + 1, fq)} / ${fq}문제${f.study === 'quiz' && c.answered ? ' · 정답률 ' + c.rate + '%' : ' · 회독 모드'}`, p: pct(done, fq), star: m.star ?? true, rename: m.rename, at: LastRun.at('free', eid) || m.at || 0, act: 'continue-free' });
+        if (Goal.plan) { const g = Goal.plan.config, gs = Goal.session, t = Goal.today(), r = Goal.countRound(), mg = this.meta('goal', eid);
+          out.push({ ex: eid, id: 'goal', kind: 'goal', icon: 'layers', auto: `목표학습 · ${Goal.plan.days.length}일 · ${g.rounds}회독 · ${g.order === 'type' ? '유형별순' : '회차순'}`, sub: gs && !gs.paused ? `DAY ${t.idx + 1} / ${Goal.plan.days.length} · ${gs.pos + 1}/${gs.tasks.length}문제` : `DAY ${t.idx + 1} / ${Goal.plan.days.length} · ${Math.min(r + 1, g.rounds)}회독째`, p: pct(t.idx + 1, Goal.plan.days.length), star: mg.star ?? true, rename: mg.rename, at: LastRun.at('goal', eid) || mg.at || 0, act: gs && !gs.paused ? 'resume-goal' : 'qtab', v: 'goal' }); }
+      }
+      const list = this.list(eid);
+      if (side && !list.some(c => c.id === sideId)) list.unshift({ id: sideId, kind: 'side', title: side.label, at: Date.now(), snap: side });
+      for (const c of list) { if (c.kind !== 'side' && c.snap === undefined) continue; const s = c.id === sideId ? side : c.snap; if (!s?.ids) continue;
+        out.push({ ex: eid, id: c.id, kind: 'side', icon: s.kind === 'type' ? 'layers' : s.kind === 'list' ? 'book' : 'note', auto: c.title, sub: `${Math.min(s.pos + 1, s.ids.length)} / ${s.ids.length}문제 · ${s.study === 'reading' ? '회독' : '문제풀이'}`, p: pct(s.pos, s.ids.length), star: !!c.star, rename: c.rename, at: c.at || 0, act: 'sl-go', own: true }); }
+    }
+    out.forEach(c => { c.title = c.rename || c.auto; if (!c.v) c.v = c.ex + '|' + c.id; });
+    return out.sort((a, b) => b.at - a.at);
+  },
+  last(ex) { return this.cards(ex)[0] || null; },
+  tag: eid => `<span class="ex-tag">${esc(Shelf.exam(eid)?.name || '')}</span>`,
+  // 실행: 다른 시험 카드면 시험을 바꾼 뒤 이어서
+  go(v) {
+    const [ex, id] = v.split('|');
+    if (ex !== Shelf.data.current) { Shelf.data.current = ex; Shelf.commit(); }
+    const c = this.cards(ex).find(x => x.id === id); if (!c) { UI.render(); return; }
+    if (c.kind === 'free') return ACT['continue-free']();
+    if (c.kind === 'goal') return Goal.session && !Goal.session.paused ? ACT['resume-goal']() : ACT.qtab('goal');
+    const cur = Free.v4.side, card = this.list(ex).find(x => x.id === id);
+    if (!(cur && this.sideId(cur) === id) && card) { this.keepSide(); Free.v4.side = JSON.parse(JSON.stringify(card.snap)); Free.persist(); }
     UI.go('solve', { runner: 'side' });
   },
-  // 학습 목록 (지금 진행 중 + 저장한 학습). 첫 줄 = 마지막 학습
-  cards() {
-    const f = Free, fq = f.queue.length, fdone = f.study === 'reading' ? f.readIds.size : Object.keys(f.answers).length, cur = Free.v4.side, curId = cur && this.sideId(cur);
-    const out = [{ id: 'free', kind: 'free', title: `자율학습 · ${f.subject === ALL ? '전체 과목' : f.subject} · ${ORDER_NAMES[f.mode]}${f.applied.paths.length ? ' · 유형 ' + f.applied.paths.length : ''}${f.applied.years.length ? ' · ' + f.applied.years.join('·') + '년' : ''}`, sub: `${f.study === 'reading' ? '회독' : '문제풀이'} · 세트 ${f.setIndex + 1}/${f.setTotal()} · ${Math.min(f.pos + 1, fq)}/${fq}`, p: pct(fdone, fq), act: 'continue-free', star: true }];
-    if (Goal.plan) { const t = Goal.today(), gs = Goal.session; out.push({ id: 'goal', kind: 'goal', title: `목표학습 · ${Goal.plan.config.rounds}회독`, sub: gs && !gs.paused ? `DAY ${Goal.plan.days.indexOf(gs.day) + 1} · ${gs.pos + 1}/${gs.tasks.length}` : `오늘 기본 ${t.base.length} · 복습 ${t.reviews.length}`, p: pct(Goal.countRound(), Goal.plan.config.rounds), act: gs && !gs.paused ? 'resume-goal' : 'qtab', v: 'goal', star: true }); }
-    const saved = this.list().map(c => { const s = c.id === curId ? cur : c.snap; return { id: c.id, kind: 'side', title: c.title, sub: `${s.study === 'reading' ? '회독' : '문제풀이'} · ${Math.min(s.pos + 1, s.ids.length)}/${s.ids.length}${c.id === curId ? ' · 진행 중' : ''}`, p: pct(s.pos, s.ids.length), act: 'sl-resume', v: c.id, star: c.star, at: c.at, own: true }; });
-    if (cur && !saved.some(c => c.id === curId)) saved.unshift({ id: curId, kind: 'side', title: cur.label || '바로 풀기', sub: `${Math.min(cur.pos + 1, cur.ids.length)}/${cur.ids.length} · 진행 중`, p: pct(cur.pos, cur.ids.length), act: 'resume-side', own: false });
-    const all = [...out, ...saved], last = LastRun.get(), key = last === 'side' ? curId : last;
-    const i = all.findIndex(c => c.id === key); if (i > 0) all.unshift(all.splice(i, 1)[0]);
-    return all;
+  setMeta(v, patch) { const [ex, id] = v.split('|'), list = this.list(ex), c = list.find(x => x.id === id); if (c) Object.assign(c, patch); else list.push({ id, kind: id, ...patch }); this.save(list, ex); },
+  remove(v) { const [ex, id] = v.split('|'); if (id === 'free' || id === 'goal') { this.setMeta(v, { star: false, hidden: true }); return; } this.save(this.list(ex).filter(x => x.id !== id), ex); },
+
+  // ── 화면 ──
+  filter() { const f = UI.slEx || 'all'; return f === 'all' || Shelf.exam(f) ? f : 'all'; },
+  chips(act) { const f = this.filter(); return `<div class="chips scroll ex-chips">${[['all', '전체'], ...Shelf.data.exams.map(e => [e.id, e.name])].map(([k, l]) => `<button class="chip ${f === k ? 'on dark' : ''}" data-act="${act}" data-v="${k}">${esc(l)}</button>`).join('')}${act === 'sl-ex' ? '<button class="chip round" data-act="exam-edit" data-v="" aria-label="시험 추가">' + ic('plus') + '</button>' : ''}</div>`; },
+  contCard(c) {
+    if (!c) return '';
+    return `<section class="card continue"><p class="caption" style="opacity:.85">이어서 학습 · 마지막 학습 <span class="ex-tag on-brand">${esc(Shelf.exam(c.ex)?.name || '')}</span></p><h3 class="title-m" style="margin:6px 0 2px">${esc(c.title)}</h3><p class="body-s" style="opacity:.85">${esc([this.when(c.at), c.sub].filter(Boolean).join(' · '))}</p><div style="margin-top:12px">${V.bar(c.p)}</div><button class="btn" data-act="sl-go" data-v="${esc(c.v)}">이어서 학습</button></section>`;
   },
-  row(c, opt = {}) {
-    const tag = { free: '자율', goal: '목표', side: '저장' }[c.kind];
-    return `<div class="sl-row"><button class="grow" data-act="${c.act}" ${c.v ? `data-v="${esc(c.v)}"` : ''}><span class="sl-tag">${tag}</span><b>${esc(c.title)}</b><span class="caption tert">${esc(Shelf.exam().name)} · ${esc(c.sub)}</span>${this.mini(c.p)}</button>
-      ${opt.manage && c.own ? `<button class="icon-btn sm ${c.star ? 'on' : ''}" data-act="sl-star" data-v="${esc(c.id)}" aria-label="고정">${ic('star', c.star ? 'fill' : '')}</button><button class="icon-btn sm" data-act="sl-del" data-v="${esc(c.id)}" aria-label="목록에서 지우기">${ic('close')}</button>` : ic('chev', 'tert')}</div>`;
+  homeCard(c) {
+    return `<div class="card sl-card"><button class="sl-main" data-act="sl-go" data-v="${esc(c.v)}"><span class="ico-box">${ic(c.icon)}</span><span class="grow">${this.tag(c.ex)}<b>${esc(c.title)}</b><span class="body-s tert">${esc(c.sub)}</span></span></button><button class="icon-btn sm star ${c.star ? 'on' : ''}" data-act="sl-star" data-v="${esc(c.v)}" aria-label="${c.star ? '별표 해제' : '저장한 학습으로 고정'}">${ic('star', c.star ? 'fill' : '')}</button>${this.mini(c.p)}</div>`;
   },
   mini: p => `<span class="sl-bar"><i style="width:${p}%"></i></span>`,
-  page() {
-    const cs = SL.cards();
-    return { html: `${this.top('학습')}
-      <div class="seg" role="tablist">${[['mine', '내 학습'], ['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${k === 'mine' ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <section class="section"><h3>내 학습 <span class="caption tert">${esc(Shelf.exam().name)} · 맨 위가 마지막 학습</span></h3><div class="card list-card">${cs.map(c => SL.row(c, { manage: true })).join('')}</div>
-      <p class="note">학습리스트·오답·유형·5분 학습을 시작하면 여기에 자동으로 쌓여요. 별표를 누르면 지워지지 않게 고정돼요.</p></section>
-      <section class="section"><h3>새 학습 만들기</h3><div class="quick">
-        <button class="card" data-act="qtab" data-v="free"><span class="body-s muted">조건 골라서</span><b style="font-size:17px">자율학습</b></button>
-        <button class="card" data-act="qtab" data-v="type"><span class="body-s muted">유형끼리 묶어</span><b style="font-size:17px">유형별</b></button>
-        <button class="card" data-act="qtab" data-v="goal"><span class="body-s muted">시험일에 맞춰</span><b style="font-size:17px">목표학습</b></button></div>
-        <button class="btn secondary l" style="width:100%;margin-top:8px" data-act="quick5">${ic('play')} 5분 학습 바로 시작</button></section>` };
+  home() {
+    const all = this.cards(this.filter()).filter(c => !this.meta(c.id, c.ex).hidden), last = all[0];
+    const shown = [...all.filter(c => c.star), ...all.filter(c => !c.star)].slice(0, 4);
+    return { chips: this.chips('sl-ex'), cont: this.contCard(last),
+      list: `<section class="section"><h3>내 학습카드 <button class="link" data-act="tab" data-v="question">관리 ${ic('chev')}</button></h3>${shown.map(c => this.homeCard(c)).join('')}<button class="card sl-new" data-act="sheet-open" data-v="slAdd">${ic('plus')} 새 학습 시작</button></section>` };
   },
-  // 홈: 이어서 학습 아래에 진행 중인 다른 학습 2개
-  homeList() {
-    const cs = SL.cards().slice(1, 3); if (!cs.length) return '';
-    return `<section class="section"><h3>진행 중인 학습 <button class="link" data-act="qtab" data-v="mine">전체 보기</button></h3><div class="card list-card">${cs.map(c => SL.row(c)).join('')}</div></section>`;
+  // 학습 탭 '내 학습' = 학습카드 관리
+  page() {
+    const tab = UI.slTab || 'saved', all = SL.cards(SL.filter()), saved = all.filter(c => c.star && !SL.meta(c.id, c.ex).hidden), recent = all.filter(c => !SL.meta(c.id, c.ex).hidden);
+    const list = tab === 'saved' ? saved : recent;
+    const big = c => `<div class="card sl-big"><div class="row-b">${SL.tag(c.ex)}<span><button class="icon-btn sm star ${c.star ? 'on' : ''}" data-act="sl-star" data-v="${esc(c.v)}" aria-label="별표">${ic('star', c.star ? 'fill' : '')}</button><button class="icon-btn sm" data-act="sl-menu" data-v="${esc(c.v)}" aria-label="더보기">⋯</button></span></div>
+      <b class="title-m">${esc(c.title)}</b><div class="chips sl-tokens">${c.auto.split(' · ').map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
+      <div class="row-b"><span class="caption tert">${c.rename ? '자동 이름에서 바꿈 · ' : ''}${c.at ? '마지막 학습 ' + SL.when(c.at) : c.sub}</span><button class="link" data-act="sl-go" data-v="${esc(c.v)}">학습하기 ${ic('chev')}</button></div></div>`;
+    const small = c => `<div class="card sl-small"><button class="grow" data-act="sl-go" data-v="${esc(c.v)}"><b>${esc(c.title)}</b><span class="caption tert">${esc(Shelf.exam(c.ex)?.name || '')} · ${c.at ? SL.when(c.at) : ''} · 자동 저장</span></button><button class="icon-btn sm star" data-act="sl-star" data-v="${esc(c.v)}" aria-label="저장한 학습으로 고정">${ic('star')}</button><button class="icon-btn sm" data-act="sl-menu" data-v="${esc(c.v)}" aria-label="더보기">⋯</button></div>`;
+    return { html: `${this.top('학습카드')}
+      <div class="seg" style="margin:16px 0 12px">${[['saved', '저장한 학습 ' + saved.length], ['recent', '최근 학습 ' + recent.length]].map(([k, l]) => `<button data-act="sl-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${SL.chips('sl-ex2')}
+      ${list.length ? (tab === 'saved' ? list.map(big).join('') : list.map(c => c.star ? big(c) : small(c)).join('')) : `<p class="state">${tab === 'saved' ? '최근 학습에서 별표를 누르면 여기 고정돼요.' : '학습을 시작하면 여기 자동으로 쌓여요.'}</p>`}
+      ${tab === 'saved' && recent.some(c => !c.star) ? `<section class="section"><h3>최근 학습에서 별표 누르면 여기 고정돼요</h3>${recent.filter(c => !c.star).slice(0, 3).map(small).join('')}</section>` : ''}
+      <button class="card sl-new" data-act="sheet-open" data-v="slAdd">${ic('plus')} 학습카드 추가</button>` };
   }
 };
+SHEETS.slMenu = () => {
+  const v = UI.sheet.v, [ex, id] = v.split('|'), c = SL.cards(ex).find(x => x.id === id) || {}, ren = UI.sheet.rename;
+  return `<div class="sheet-head"><h2>${esc(c.title || '학습')}</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+    <div class="sheet-body">${ren ? `<label class="body-s muted">학습 이름 (비우면 자동 이름: ${esc(c.auto || '')})</label><input class="input" id="sl-name" value="${esc(c.rename || '')}" placeholder="${esc(c.auto || '')}" style="margin-top:8px">`
+      : `<button class="pick-row" data-act="sl-rename" data-v="${esc(v)}">✎ 이름 바꾸기</button><button class="pick-row" data-act="sl-star" data-v="${esc(v)}">${ic('star')} ${c.star ? '별표 해제' : '저장한 학습으로 고정'}</button><button class="pick-row danger-t" data-act="sl-del" data-v="${esc(v)}">${ic('close')} 목록에서 삭제 (푼 기록은 남아요)</button>`}</div>
+    ${ren ? `<div class="sheet-foot"><button class="btn primary l" data-act="sl-rename-save" data-v="${esc(v)}">저장</button></div>` : ''}`;
+};
+// 학습카드 추가: 학습 방식 고르기 → 설정 화면 → 시작하면 '저장한 학습'에 별표로 저장
+SHEETS.slAdd = () => `<div class="sheet-head"><h2>학습카드 추가</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+  <div class="sheet-body"><p class="body-s muted" style="margin-bottom:12px">${esc(Shelf.exam().name)} · 학습 방식을 고르고 설정한 뒤 시작하면 학습카드로 저장돼요.</p>
+  ${[['free', 'filter', '자율학습', '과목·유형·연도·오답만 등 조건을 골라서'], ['type', 'layers', '유형별', '같은 유형끼리 묶어 회독'], ['goal', 'note', '목표학습', '시험일에 맞춰 Day별 기본 학습 + 복습'], ['quick5', 'play', '5분 학습', '복습·오답 위주 10문제 바로 시작']].map(([k, i, t, d]) => `<button class="pick-row" data-act="sl-add" data-v="${k}"><span class="ico-box">${ic(i)}</span><span class="grow"><b>${t}</b><span class="caption tert">${d}</span></span>${ic('chev', 'tert')}</button>`).join('')}</div>`;
 const sideBeginV48 = Side.begin;
 Side.begin = function (opt, change) { SL.keepSide(); const r = sideBeginV48.call(this, opt, change); SL.keepSide(); return r; };
-// 이어서 학습 = 이 시험에서 마지막으로 푼 학습 (자율·바로 풀기/유형·목표학습)
+// 이어서 학습 = 이 시험에서 마지막으로 푼 학습. 학습별 마지막 시각도 기억해요
 const LastRun = {
   KEY: 'yeolgong-last-run',
-  get() { return load(this.KEY, {})[Shelf.data.current] || null; },
-  set(r) { const m = load(this.KEY, {}); m[Shelf.data.current] = r; store(this.KEY, m); }
+  rec(ex = Shelf.data.current) { const v = load(this.KEY, {})[ex]; return typeof v === 'string' ? { last: v, t: {} } : v || { last: null, t: {} }; },
+  get() { return this.rec().last; },
+  at(r, ex) { return this.rec(ex).t[r] || 0; },
+  set(r) { const m = load(this.KEY, {}), x = this.rec(); x.last = r; x.t[r] = Date.now(); m[Shelf.data.current] = x; store(this.KEY, m); SL.touch(r);
+    if (UI.slAdd) { UI.slAdd = false; const s = Free.v4.side; SL.setMeta(Shelf.data.current + '|' + (r === 'side' && s ? SL.sideId(s) : r), { star: true, hidden: false }); } }
 };
 const uiGoV47 = UI.go;
 UI.go = function (view, p = {}) { if (view === 'solve' && p.runner) LastRun.set(p.runner); return uiGoV47.call(this, view, p); };
@@ -2564,15 +2624,24 @@ const homeV47 = V.home;
 V.home = function () {
   if (Store.ready && Onboard.needed()) return Onboard.view();
   const r = homeV47.call(this); if (!Store.all.length) return r;
-  r.html = r.html.replace('<section class="card continue">', Today.card() + DayLog.tiles() + '<section class="card continue">');
-  const gi = r.html.indexOf('</section>', r.html.indexOf('<section class="card continue">')) + 10; r.html = r.html.slice(0, gi) + SL.homeList() + r.html.slice(gi);
+  // 학습카드 홈: 시험 칩(필터) → 이어서 학습(필터 안 마지막 학습) → 오늘 · 리포트 → 내 학습카드
+  const h = SL.home(), a = r.html.indexOf('<section class="card continue">'), b = r.html.indexOf('</section>', a) + 10;
+  r.html = r.html.slice(0, a) + h.chips + h.cont + Today.card() + DayLog.tiles() + h.list + r.html.slice(b);
   return r;
 };
 Object.assign(ACT, {
   quick5: () => Quick5.start(),
-  'sl-resume': v => SL.resume(v),
-  'sl-star': v => { const l = SL.list(), c = l.find(x => x.id === v); if (c) { c.star = !c.star; SL.save(l); } },
-  'sl-del': v => { SL.save(SL.list().filter(x => x.id !== v)); UI.toast('목록에서 지웠어요 (푼 기록은 남아요)'); },
+  'sl-go': v => SL.go(v),
+  'sl-add': v => { UI.sheet = null; UI.slAdd = true; if (v === 'quick5') { Quick5.start(); return; } ACT.qtab(v); },
+  'sl-back': () => { UI.slAdd = false; UI.qtab = 'mine'; UI.go('question'); },
+  'sl-ex': v => { UI.slEx = v; if (v !== 'all' && v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
+  'sl-ex2': v => { UI.slEx = v; },
+  'sl-tab': v => { UI.slTab = v; },
+  'sl-star': v => { const [ex, id] = v.split('|'), c = SL.cards(ex).find(x => x.id === id); SL.setMeta(v, { star: !(c && c.star), hidden: false }); if (UI.sheet) UI.sheet = null; },
+  'sl-menu': v => { UI.sheet = { type: 'slMenu', v }; },
+  'sl-rename': () => { UI.sheet.rename = true; },
+  'sl-rename-save': v => { SL.setMeta(v, { rename: ($('sl-name')?.value || '').trim() }); UI.sheet = null; UI.toast('이름을 바꿨어요'); },
+  'sl-del': v => { SL.remove(v); UI.sheet = null; UI.toast('목록에서 지웠어요 (푼 기록은 남아요)'); },
   // 풀이 중 닫기: 끝나기 전이면 한 번 확인 (기록·위치는 저장돼요)
   'solve-close': () => { const x = V.ctx(); if (x && !(x.done && x.pos === x.total - 1) && (x.pos > 0 || x.done)) UI.confirm('학습을 멈출까요?', '여기까지 푼 기록과 위치는 저장돼요. 홈의 이어서 학습에서 이 문제부터 다시 풀 수 있어요.', '나가기', () => backFromSolve(), false); else backFromSolve(); },
   'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
@@ -2580,7 +2649,7 @@ Object.assign(ACT, {
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('sl-resume'); NO_RENDER.add('ob-start');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 

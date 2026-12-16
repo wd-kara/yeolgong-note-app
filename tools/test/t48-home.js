@@ -128,14 +128,18 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   check('type sort name', JSON.stringify(nm) === JSON.stringify([...nm].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))), nm.slice(0, 3).join('|'));
   click(w, '[data-act="type-sort"][data-v="sheet"]'); check('type sort sheet', Y.Type.sort() === 'sheet');
 
-  // V4.10: 학습 탭 = 내 학습 목록
-  click(w, '#tabbar [data-v="question"]'); check('tab label 학습', /학습/.test(w.document.querySelector('#tabbar [data-v="question"]').textContent) && Y.UI.qtab === 'mine');
-  const rows = w.document.querySelectorAll('.sl-row'); check('mine list has free + saved 5분', rows.length >= 2 && /5분 학습/.test(txt()), rows.length);
-  Y.Side.begin({ kind: 'quick', ids: Y.Store.all.slice(0, 3).map(q => q.id), label: '테스트 리스트' }); await sleep(20);
-  Y.UI.go('question'); Y.UI.qtab = 'mine'; Y.UI.render();
-  check('both saved', Y.SL.list().length === 2 && Y.SL.cards()[0].title === '테스트 리스트', Y.SL.list().map(c => c.title).join('|'));
-  const five = Y.SL.list().find(c => c.title === '5분 학습'); Y.SL.resume(five.id); await sleep(20);
+  // V4.11: 학습카드 (홈 카드 · 관리 · 추가)
+  click(w, '#tabbar [data-v="question"]'); check('tab 학습 → 학습카드', /학습카드/.test(txt()) && Y.UI.qtab === 'mine');
+  click(w, '[data-act="sl-tab"][data-v="recent"]'); check('recent has 5분', /5분 학습/.test(txt()), Y.SL.cards().map(c => c.title).join('|'));
+  click(w, '[data-act="sheet-open"][data-v="slAdd"]'); check('add sheet', /학습카드 추가/.test(w.document.querySelector('.sheet')?.textContent || ''));
+  click(w, '[data-act="sl-add"][data-v="type"]'); check('type setup with back', Y.UI.view === 'question' && !!w.document.querySelector('[data-act="sl-back"]'));
+  click(w, '[data-act="type-start"]'); await sleep(20);
+  const tcard = Y.SL.cards().find(c => /유형/.test(c.title)); check('type card saved & starred', tcard && tcard.star, JSON.stringify(Y.SL.cards().map(c => [c.title, c.star])));
+  click(w, '[data-act="solve-close"]'); if (Y.UI.sheet) click(w, '[data-act="sheet-ok"]'); await sleep(20);
+  const five = Y.SL.cards().find(c => c.title === '5분 학습'); Y.SL.go(five.v); await sleep(20);
   check('resume saved 5분 at its pos', Y.UI.view === 'solve' && Y.Free.v4.side.label === '5분 학습' && Y.Free.v4.side.pos === 1, Y.Free.v4.side.pos);
-  Y.UI.go('home'); check('home in-progress list', /진행 중인 학습/.test(txt()));
+  Y.UI.go('home'); check('home cards + chips', w.document.querySelectorAll('.sl-card').length >= 2 && !!w.document.querySelector('.ex-chips') && /이어서 학습 · 마지막 학습/.test(txt()));
+  check('continue = last (5분)', /5분 학습/.test(w.document.querySelector('.continue').textContent));
+  Y.SL.setMeta(five.v, { rename: '출근길 복습' }); Y.UI.render(); check('rename', /출근길 복습/.test(txt()));
   console.log('errors:', errs);
 })();
