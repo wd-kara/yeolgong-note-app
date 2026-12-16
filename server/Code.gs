@@ -1,4 +1,4 @@
-// 열공노트 문제은행 | Release V4.12.0 (V4.11.0 + 학습카드 추가 단계 · 5분 학습 범위 · 빠른 시작)
+// 열공노트 문제은행 | Release V4.13.0 (V4.12.0 + 첫 실행 시험 고르기 · 교재 자동 추가 · 기본 시험 제거 · 모든 기록 초기화)
 // V4.7.0: 드라이브 폴더에 교재 시트(+표지 이미지)를 넣으면 앱 '열공노트 교재 받기'에 자동으로 나와요. 설명은 아래 'V4.7.0 교재 폴더' 참고.
 //         처음 한 번 편집기에서 setupBooksFolder 실행(폴더 만들기 + 드라이브 권한 승인) 후 새 버전으로 배포하세요.
 // V4.6.0: Questions 시트에 option5·explanation5 열을 추가하면 5지선다를 쓸 수 있어요(열이 없어도 기존 4지선다는 그대로).
@@ -1028,7 +1028,7 @@ function coverData_(file) {
   }) || '';
 }
 // 두 번째 탭(교재정보) 읽기: { 요약, 제목 }. A열 항목 이름이 없으면 적힌 글 전체가 요약.
-const INFO_KEYS_ = { 요약: 'desc', 설명: 'desc', 소개: 'desc', summary: 'desc', 제목: 'title', title: 'title' };
+const INFO_KEYS_ = { 요약: 'desc', 설명: 'desc', 소개: 'desc', summary: 'desc', 제목: 'title', title: 'title', 시험: 'exam', 시험명: 'exam', exam: 'exam' }; // 시험: 앱 첫 화면 '어떤 시험?'에서 이 시험을 고르면 이 교재가 자동으로 추가돼요 (여러 개는 쉼표로)
 function bookInfo_(ss) {
   const tab = ss.getSheets()[1]; if (!tab || tab.getLastRow() < 1) return {};
   const v = tab.getRange(1, 1, Math.min(tab.getLastRow(), 30), Math.min(Math.max(tab.getLastColumn(), 1), 2)).getDisplayValues(), info = {};
@@ -1050,7 +1050,7 @@ function getCatalogV4() {
   let folder = [];
   try { folder = folderBooks_(); } catch (e) { console.warn('교재 폴더: ' + (e && e.message || e)); }
   for (const b of folder) {
-    try { const m = folderBookMeta_(b); books.push({ id: b.id, title: m.title || b.title, desc: m.desc || '', count: m.count, ver: folderBookVer_(b), cover: coverData_(b.cover) }); }
+    try { const m = folderBookMeta_(b); books.push({ id: b.id, title: m.title || b.title, desc: m.desc || '', exam: m.exam || '', count: m.count, ver: folderBookVer_(b), cover: coverData_(b.cover) }); }
     catch (e) { console.warn('교재 ' + b.title + ': ' + (e && e.message || e)); }
   }
   for (const b of catalogRows_()) {

@@ -388,7 +388,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.12.0',
+  version: 'V4.13.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -663,7 +663,10 @@ const Shelf = {
   data: null,
   init() {
     const d = load(SHELF_KEY, null);
-    this.data = d && Array.isArray(d.exams) && d.exams.length ? d : {
+    // 새로 설치한 기기: 시험 없이 시작 (첫 실행 안내에서 시험을 골라요). 예전부터 쓰던 기기는 기존 기본값 그대로
+    const fresh = !d && ![CFG.keys.plan, CFG.keys.prefs, CFG.keys.goal].some(k => { try { return localStorage.getItem(k) !== null; } catch (e) { return false; } });
+    if (fresh) { this.data = { exams: [{ id: 'e1', name: '', examDate: '', subjects: [] }], books: [], current: 'e1', study: {}, fresh: true }; this.save(); }
+    else this.data = d && Array.isArray(d.exams) && d.exams.length ? d : {
       exams: [{ id: 'e1', name: '손해사정사 1차', examDate: load(CFG.keys.prefs, {}).examDate || '', subjects: [...DEFAULT_SUBJECTS] }],
       books: [{ id: BUILTIN_BOOK, title: BUILTIN_TITLE, source: 'ygn', builtin: true, subjects: [...DEFAULT_SUBJECTS], count: 0, examIds: ['e1'], updatedAt: Date.now() }],
       current: 'e1', study: {}
@@ -673,7 +676,7 @@ const Shelf = {
     // 시험마다 학습 위치·목표학습을 따로 저장 (첫 시험은 기존 키 그대로 → 기존 기록 유지)
     this.base = this.base || { plan: CFG.keys.plan, goal: CFG.keys.goal };
     CFG.keys.plan = this.base.plan + (ex.id !== 'e1' ? '-' + ex.id : ''); CFG.keys.goal = this.base.goal + (ex.id !== 'e1' ? '-' + ex.id : '');
-    CFG.subjects = ex.subjects.length ? [...ex.subjects] : [...DEFAULT_SUBJECTS];
+    CFG.subjects = ex.subjects.length ? [...ex.subjects] : this.data.fresh ? [] : [...DEFAULT_SUBJECTS];
   },
   save() { store(SHELF_KEY, this.data); },
   exam(id = this.data.current) { return this.data.exams.find(e => e.id === id); },
@@ -826,7 +829,7 @@ const Catalog = {
   list: null, error: '', loading: false,
   async fetch() {
     if (this.loading) return; this.loading = true; this.error = '';
-    try { if (!LIVE) throw Error('서버에 연결해야 교재 목록을 볼 수 있어요.'); this.list = (await Api.call('getCatalog')).books || []; }
+    try { if (!LIVE && window.YG_DEMO_CATALOG) { this.list = window.YG_DEMO_CATALOG; this.loading = false; return; } if (!LIVE) throw Error('서버에 연결해야 교재 목록을 볼 수 있어요.'); this.list = (await Api.call('getCatalog')).books || []; }
     catch (e) { this.error = e.message || String(e); }
     this.loading = false;
   },
@@ -1835,6 +1838,7 @@ const V = {
         ${LIVE ? `<div class="row wrap">${Goal.conflict ? '<button class="btn secondary sm" data-act="goal-useserver">서버 기록 불러오기</button>' : ''}${Goal.conflict || Goal.syncError ? '<button class="btn secondary sm" data-act="goal-backup">내 기록 백업</button>' : ''}${!Goal.conflict && (Goal.syncError || !Goal.connected) ? '<button class="btn secondary sm" data-act="goal-retry">다시 시도</button>' : ''}${Goal.connected && !Goal.dirty && !Goal.saving && !Goal.loading && !Goal.conflict ? '<button class="btn secondary sm" data-act="goal-refresh">다른 기기 기록 불러오기</button>' : ''}${Free.planError ? '<button class="btn secondary sm" data-act="plan-retry">위치 저장 재시도</button>' : ''}${Rec.error ? '<button class="btn secondary sm" data-act="rec-retry">기록 저장 재시도</button>' : ''}</div>` : ''}</div>
         <p class="note">목표학습 계획·기록과 다시 풀기 체크는 구글시트에 동기화돼요. 다른 기기에서 먼저 저장했으면 자동 병합하지 않고 백업 후 불러와요.</p></section>
       <section class="section"><h3>기록 초기화</h3><div class="group">
+        <button class="row" data-act="reset-all"><span class="bad-t">모든 기록 초기화</span><span class="caption tert">시험·교재·학습 기록 · 처음 상태로</span></button>
         <div class="row"><span>과목별 초기화</span><select class="input sm" style="width:auto" data-act-change="reset-subject"><option value="">과목 선택</option>${subs.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
         <button class="row danger-t" data-act="reset-all"><span>전체 과목 학습 기록 초기화</span>${ic('chev')}</button>
         <button class="row danger-t" data-act="goal-reset" ${Goal.plan ? '' : 'disabled'}><span>목표학습 초기화</span>${ic('chev')}</button></div>
@@ -2635,11 +2639,15 @@ const Onboard = {
     const dots = `<div class="ob-dots">${['시험 고르기', '교재 받기', '첫 문제'].map((l, i) => `<span class="${i < s ? 'done' : i === s ? 'on' : ''}"><i>${i < s ? '✓' : i + 1}</i>${l}</span>`).join('')}</div>`;
     let body, cta;
     if (s === 0) {
-      body = `<h2 class="title-l">어떤 시험을 준비하나요?</h2><p class="body-s muted">고른 시험의 교재와 기록만 홈에 보여요. 나중에 바꿀 수 있어요.</p>
-        <div class="section">${Shelf.data.exams.map(x => `<button class="pick-row ${x.id === e.id ? 'on' : ''}" data-act="ob-exam" data-v="${x.id}"><span class="radio"></span><span class="grow"><b>${esc(x.name)}</b><span class="caption tert">교재 ${Shelf.booksOf(x.id).length}권 · ${Shelf.ddayText(x)}</span></span></button>`).join('')}
-        <button class="pick-row add" data-act="exam-edit" data-v="">${ic('plus')} 다른 시험 추가</button></div>
-        <div class="group section"><label class="row"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate)}" data-act-change="exam"></label></div>`;
-      cta = `<button class="btn primary l" data-act="ob-next">다음</button>`;
+      const o = this.pick(), books = Catalog.list ? ObExam.books(o.name) : [];
+      body = `<h2 class="title-l">어떤 시험을 준비하나요?</h2><p class="body-s muted">열공노트 교재가 있는 시험을 고르면 교재가 바로 추가돼요. 나중에 바꾸거나 더 추가할 수 있어요.</p>
+        <div class="section">${ObExam.list().map(x => `<button class="pick-row ${o.name === x.name ? 'on' : ''}" data-act="ob-exam-name" data-v="${esc(x.name)}"><span class="radio"></span><span class="grow"><b>${esc(x.name)}</b><span class="caption tert">${x.books ? `열공노트 교재 ${x.books}권` : x.mine ? '내 시험' : '예시 · 교재는 직접 추가'}</span></span>${x.books ? '<span class="src src-ygn">교재 있음</span>' : ''}</button>`).join('')}
+        ${Catalog.loading ? '<p class="note">열공노트 교재 목록을 불러오는 중…</p>' : ''}
+        <div class="jump" style="margin-top:8px"><input class="input" id="ob-name" placeholder="직접 입력 (예: 사회복지사 1급)" value="${o.custom ? esc(o.name) : ''}"><button class="btn secondary" data-act="ob-exam-custom">선택</button></div></div>
+        ${books.length ? `<section class="section"><h3>함께 추가할 교재</h3>${books.map(b => `<button class="pick-row ${o.off.includes(b.id) ? '' : 'on'}" data-act="ob-book" data-v="${esc(b.id)}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${Number(b.count || 0).toLocaleString()}${b.desc ? ' · ' + esc(b.desc.slice(0, 40)) : ''}</span></span></button>`).join('')}</section>` : ''}
+        ${o.name ? `<div class="group section"><label class="row"><span>시험일 (선택)</span><input type="date" id="ob-date" value="${esc(o.date || '')}"></label></div>` : ''}
+        ${o.error ? `<p class="body-s bad-t">${esc(o.error)}</p>` : ''}`;
+      cta = `<button class="btn primary l" data-act="ob-exam-go" ${o.name && !o.busy ? '' : 'disabled'}>${o.busy ? esc(o.busy) : o.name ? `${esc(o.name)}${books.length - o.off.filter(id => books.some(b => b.id === id)).length ? ' · 교재 추가하고 다음' : ' · 다음'}` : '시험을 골라 주세요'}</button>`;
     } else if (s === 1) {
       body = `<h2 class="title-l">공부할 교재를 받아요</h2><p class="body-s muted">${esc(e.name)} · 지금 교재 ${bs.length}권</p>
         <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}</div>`).join('')}
@@ -2652,12 +2660,42 @@ const Onboard = {
     }
     return { html: `${this.topBar()}${dots}<div class="ob-body">${body}</div>`, cta };
   },
+  pick() { return UI.ob || (UI.ob = { name: Shelf.exam()?.name || '', off: [], custom: false }); },
   topBar() { return `<header class="topbar"><h1>시작하기</h1><button class="link" data-act="ob-skip">건너뛰기</button></header>`; }
 };
 
+// 첫 실행 시험 고르기: 열공노트 교재(교재정보 '시험' 칸)가 있는 시험 + 예시 + 내 시험
+const ObExam = {
+  EXAMPLES: ['공인중개사', '정보처리기사 필기', '컴퓨터활용능력 1급', '한국사능력검정시험', '토익', '사회복지사 1급', '전기기사 필기', '9급 공무원'],
+  examsOf: b => String(b.exam || '').split(/[,，、]/).map(x => x.trim()).filter(Boolean),
+  books(name) { return (Catalog.list || []).filter(b => this.examsOf(b).includes(name)); },
+  list() {
+    const m = new Map();
+    for (const b of Catalog.list || []) for (const n of this.examsOf(b)) m.set(n, { name: n, books: (m.get(n)?.books || 0) + 1 });
+    for (const e of Shelf.data.exams) if (e.name && !m.has(e.name)) m.set(e.name, { name: e.name, mine: true });
+    for (const n of this.EXAMPLES) if (!m.has(n)) m.set(n, { name: n });
+    return [...m.values()].sort((a, b) => (b.books || 0) - (a.books || 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0));
+  },
+  async go() {
+    const o = Onboard.pick(); if (!o.name) return;
+    o.date = $('ob-date')?.value || o.date || '';
+    let e = Shelf.data.exams.find(x => x.name === o.name);
+    if (!e) { const blank = Shelf.data.exams.find(x => !x.name); if (blank) { blank.name = o.name; e = blank; } else e = Shelf.exam(Shelf.addExam(o.name)); }
+    if (o.date) e.examDate = o.date;
+    Shelf.data.current = e.id; delete Shelf.data.fresh;
+    const add = this.books(o.name).filter(b => !o.off.includes(b.id) && !Shelf.book(b.id));
+    let n = 0;
+    for (const b of add) {
+      o.busy = `교재 받는 중… ${++n} / ${add.length}`; UI.render();
+      try { await Catalog.get(b, e.id); } catch (err) { o.error = `'${b.title}'을(를) 받지 못했어요: ${err.message || err}`; }
+    }
+    for (const b of this.books(o.name)) if (Shelf.book(b.id)) Shelf.linkBook(b.id, e.id, true);
+    o.busy = ''; Onboard.step = 1; Shelf.commit(add.length ? `교재 ${add.length}권을 추가했어요` : '');
+  }
+};
 const homeV47 = V.home;
 V.home = function () {
-  if (Store.ready && Onboard.needed()) return Onboard.view();
+  if (Store.ready && Onboard.needed()) { if (!Catalog.list && !Catalog.loading && !Catalog.error) Catalog.fetch().then(() => UI.render()); return Onboard.view(); }
   const r = homeV47.call(this); if (!Store.all.length) return r;
   // 학습카드 홈: 시험 칩(필터) → 이어서 학습(필터 안 마지막 학습) → 오늘 · 리포트 → 내 학습카드
   const h = SL.home(), a = r.html.indexOf('<section class="card continue">'), b = r.html.indexOf('</section>', a) + 10;
@@ -2692,12 +2730,27 @@ Object.assign(ACT, {
   'sl-del': v => { SL.remove(v); UI.sheet = null; UI.toast('목록에서 지웠어요 (푼 기록은 남아요)'); },
   // 풀이 중 닫기: 끝나기 전이면 한 번 확인 (기록·위치는 저장돼요)
   'solve-close': () => { const x = V.ctx(); if (x && !(x.done && x.pos === x.total - 1) && (x.pos > 0 || x.done)) UI.confirm('학습을 멈출까요?', '여기까지 푼 기록과 위치는 저장돼요. 홈의 이어서 학습에서 이 문제부터 다시 풀 수 있어요.', '나가기', () => backFromSolve(), false); else backFromSolve(); },
+  // 모든 기록 초기화: 서버(또는 내 드라이브) 학습 기록에 '전체 초기화' 줄을 남기고, 이 기기의 열공노트 데이터를 지운 뒤 처음 화면으로
+  'reset-all': () => UI.confirm('모든 기록을 지울까요?', '푼 기록·오답·회독·학습카드·목표학습·시험·책장 교재를 모두 지우고 처음 설치한 상태로 돌아가요. 서버 연결 주소와 구글 로그인만 남아요. 되돌릴 수 없어요.', '모두 지우기', () => {
+    const wipe = async () => {
+      try { if (window.YG_APP) await Promise.race([window.YG_APP.flush(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {} // 초기화 기록을 서버로 먼저 보내요
+      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue']; // 못 보낸 기록은 다음 연결 때 전송
+      try { Object.keys(localStorage).filter(k => !keep.includes(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
+      try { for (const k of await caches.keys()) if (!/^yg-data/.test(k)) await caches.delete(k); } catch (e) {}
+      location.reload();
+    };
+    if (!Rec.submit({ action: 'reset', subject: '*' }, wipe)) wipe();
+  }),
+  'ob-exam-name': v => { const o = Onboard.pick(); o.name = v; o.custom = false; o.off = []; o.error = ''; },
+  'ob-exam-custom': () => { const v = ($('ob-name')?.value || '').trim(); if (!v) { UI.toast('시험 이름을 적어 주세요'); return; } const o = Onboard.pick(); o.name = v; o.custom = true; o.off = []; },
+  'ob-book': v => toggleIn(Onboard.pick().off, v),
+  'ob-exam-go': () => { ObExam.go(); },
   'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
   'ob-next': () => { Onboard.step = Math.min(2, Onboard.step + 1); },
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 
@@ -2714,7 +2767,7 @@ const Fresh = {
 window.addEventListener('yg-data-updated', e => { Fresh.pending = e.detail; Fresh.apply(); });
 const uiGoFresh = UI.go;
 UI.go = function (view, p) { const r = uiGoFresh.call(this, view, p); if (Fresh.pending && view !== 'solve') setTimeout(() => Fresh.apply(), 0); return r; };
-window.YG = { SL, Type, Side, DayLog, LastRun, Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
+window.YG = { ObExam, Onboard, SL, Type, Side, DayLog, LastRun, Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */
 function boot(data) {

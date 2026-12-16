@@ -83,8 +83,8 @@ async function open(storage) {
 const dump = w => Object.fromEntries(Object.keys(w.localStorage).map(k => [k, w.localStorage.getItem(k)]));
 const check = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + name, extra);
 (async () => {
-  let d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1' }); authState.granted = true; d.window.close();
-  d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1' }); let w = d.window, Y = w.YG; await sleep(300);
+  let d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1', 'yeolgong-v4-prefs': '{}' }); authState.granted = true; d.window.close();
+  d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1', 'yeolgong-v4-prefs': '{}' }); let w = d.window, Y = w.YG; await sleep(300);
   check('boot', Y.Store.all.length === 12, Y.Store.all.length);
   const T = () => w.document.getElementById('app').textContent.replace(/\s+/g, ' ');
   const sheetId = () => Object.keys(sheetRows)[0];
