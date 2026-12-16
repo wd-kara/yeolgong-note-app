@@ -339,6 +339,17 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .paste{margin-top:12px;padding:12px 16px;border-radius:var(--radius-md,12px);background:var(--color-bg-surface,#fff);border:1px solid var(--color-border-default)}.paste summary{font-weight:600;cursor:pointer;min-height:28px}.paste textarea{width:100%;margin-top:8px;font-size:14px;min-height:120px}
 .subj-in{width:100%;box-sizing:border-box;min-height:88px;padding:12px 14px;resize:vertical;font:inherit;margin:4px 0 8px}
 .subj-mine{margin:4px 0 8px;padding:12px 14px}.subj-mine p{margin:4px 0 0;white-space:pre-wrap}
+/* V4.8 오늘 카드 · 5분 학습 · 첫 실행 안내 */
+.today5{margin-bottom:var(--space-12)}
+.today-top{display:flex;gap:var(--space-8);align-items:flex-start}.today-top .grow{display:flex;flex-direction:column;gap:2px}
+.quick5{width:100%;margin-top:var(--space-12);display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px}
+.quick5 small{font-weight:500;opacity:.8;font-size:12px;margin-left:4px}
+.ob-dots{display:flex;gap:6px;margin:var(--space-12) 0 var(--space-16)}
+.ob-dots span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--color-text-tertiary)}
+.ob-dots i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--color-bg-subtle,#EEF0F3);font-weight:700}
+.ob-dots .on{color:var(--color-brand-default);font-weight:700}.ob-dots .on i{background:var(--color-brand-default);color:var(--color-on-brand)}
+.ob-dots .done i{background:var(--color-brand-subtle);color:var(--color-brand-default)}
+.ob-body .title-l{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -364,7 +375,7 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.6.0',
+  version: 'V4.8.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -1424,7 +1435,7 @@ const ICON = {
   desk: '<circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>', back: '<path d="m15 5-7 7 7 7"/>', grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', pause: '<path d="M9 5v14M15 5v14"/>', layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
-  chev: '<path d="m9 5 7 7-7 7"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12 5 5 9-10"/>', sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/>'
+  play: '<path d="M7 4v16l13-8z"/>', chev: '<path d="m9 5 7 7-7 7"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12 5 5 9-10"/>', sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/>'
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="${n === 'star' && cls.includes('fill') ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 const TABS = [['home', '홈'], ['question', '문제'], ['wrong', '오답노트'], ['stats', '통계'], ['desk', '내 책상']];
@@ -2351,7 +2362,107 @@ CHANGE['imp-file'] = async el => {
   catch (e) { Object.assign(UI.imp, { busy: false, ok: null, errors: [], error: e.message }); }
   UI.render();
 };
-window.YG = { Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
+/* ── 8-C. V4.8 홈: 5분 학습 · 오늘 할 양 · 첫 실행 안내 ──────────
+   홈 화면 위쪽 '오늘' 카드와 처음 쓰는 사람을 위한 3단계 안내입니다.
+   문제 고르는 규칙은 Quick5.RULES 순서만 바꾸면 돼요. */
+const Quick5 = {
+  N: 10, // 한 번에 풀 문제 수 (약 5분)
+  // 앞 규칙부터 채우고, 규칙마다 최대 개수(max)까지만 넣어요
+  RULES: [
+    { max: 4, get: () => Goal.plan ? Goal.today().reviews.map(t => Store.byId.get(t.id)) : [] },          // 목표학습 오늘 복습
+    { max: 7, get: () => Store.all.filter(q => getFlag(q.id)).sort(ordered) },                              // 다시 풀기 체크
+    { max: 7, get: () => Store.all.filter(isWrong).sort((a, b) => hist(b).wrong - hist(a).wrong || ordered(a, b)) }, // 오답 많은 순
+    { max: 10, get: () => Store.all.filter(q => !studied(q)).sort(ordered) },                               // 아직 안 푼 문제
+    { max: 10, get: () => [...Store.all].sort((a, b) => hist(a).correct - hist(b).correct || ordered(a, b)) } // 덜 맞힌 문제
+  ],
+  pick() {
+    const out = [], seen = new Set();
+    for (const r of this.RULES) {
+      let list = []; try { list = r.get() || []; } catch (e) { console.error('[열공노트] 5분 학습 규칙', e); }
+      for (const q of list) { if (out.length >= Math.min(r.max, this.N)) break; if (q && !seen.has(q.id)) { seen.add(q.id); out.push(q); } }
+    }
+    return out;
+  },
+  start() {
+    const ids = this.pick().map(q => q.id);
+    if (!ids.length) { UI.toast('풀 문제가 없어요'); return; }
+    Side.begin({ kind: 'quick', ids, label: '5분 학습', study: 'quiz' });
+  }
+};
+
+// 오늘 할 양: 목표학습이 있으면 그 일정, 없으면 남은 문제 ÷ 남은 날
+const Today = {
+  info() {
+    const d = Shelf.dday(), left = Store.all.filter(q => !studied(q)).length, wrong = Store.all.filter(isWrong).length;
+    if (Goal.plan) { const t = Goal.today(); return { d, n: t.base.length + t.reviews.length, sub: `목표학습 · 기본 ${t.base.length} · 복습 ${t.reviews.length}`, act: 'qtab', v: 'goal' }; }
+    if (d === null) return { d, n: null, sub: '시험일을 정하면 하루에 풀 양을 계산해 드려요' };
+    if (d <= 0) return { d, n: Math.min(wrong, 40), sub: `오답 ${wrong}문제 마무리 복습` };
+    return { d, n: Math.ceil(left / d), sub: `남은 새 문제 ${left} ÷ ${d}일${wrong ? ` · 오답 ${wrong}` : ''}` };
+  },
+  card() {
+    const t = this.info(), e = Shelf.exam();
+    const head = t.d === null ? '시험일 미정' : t.d > 0 ? `시험까지 ${t.d}일` : t.d === 0 ? '오늘 시험일이에요' : '시험이 끝났어요';
+    return `<section class="card today5">
+      <div class="today-top"><span class="grow"><span class="caption tert">${esc(head)}</span><b class="title-m">${t.n === null ? '오늘 할 양 정하기' : `오늘 ${t.n}문제`}</b><span class="body-s muted">${esc(t.sub)}</span></span>
+      ${t.d === null ? `<button class="btn secondary sm" data-act="exam-edit" data-v="${esc(e.id)}">시험일 설정</button>` : t.act ? `<button class="btn secondary sm" data-act="${t.act}" data-v="${t.v}">일정 보기</button>` : ''}</div>
+      <button class="btn primary l quick5" data-act="quick5">${ic('play')} 5분 학습 <small>복습·오답 위주 ${Quick5.N}문제</small></button></section>`;
+  }
+};
+
+// 첫 실행 안내: 기록이 하나도 없는 새 사용자에게 한 번만 (시험 고르기 → 교재 받기 → 첫 문제)
+const ONBOARD_KEY = 'yeolgong-onboard-v1';
+const Onboard = {
+  step: 0,
+  needed() {
+    if (load(ONBOARD_KEY, false)) return false;
+    if (Object.keys(Store.history || {}).length || Free.v4?.side || Goal.plan) { store(ONBOARD_KEY, true); return false; } // 이미 쓰던 사람
+    return true;
+  },
+  done() { store(ONBOARD_KEY, true); this.step = 0; },
+  view() {
+    const s = this.step, e = Shelf.exam(), bs = Shelf.booksOf();
+    const dots = `<div class="ob-dots">${['시험 고르기', '교재 받기', '첫 문제'].map((l, i) => `<span class="${i < s ? 'done' : i === s ? 'on' : ''}"><i>${i < s ? '✓' : i + 1}</i>${l}</span>`).join('')}</div>`;
+    let body, cta;
+    if (s === 0) {
+      body = `<h2 class="title-l">어떤 시험을 준비하나요?</h2><p class="body-s muted">고른 시험의 교재와 기록만 홈에 보여요. 나중에 바꿀 수 있어요.</p>
+        <div class="section">${Shelf.data.exams.map(x => `<button class="pick-row ${x.id === e.id ? 'on' : ''}" data-act="ob-exam" data-v="${x.id}"><span class="radio"></span><span class="grow"><b>${esc(x.name)}</b><span class="caption tert">교재 ${Shelf.booksOf(x.id).length}권 · ${Shelf.ddayText(x)}</span></span></button>`).join('')}
+        <button class="pick-row add" data-act="exam-edit" data-v="">${ic('plus')} 다른 시험 추가</button></div>
+        <div class="group section"><label class="row"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate)}" data-act-change="exam"></label></div>`;
+      cta = `<button class="btn primary l" data-act="ob-next">다음</button>`;
+    } else if (s === 1) {
+      body = `<h2 class="title-l">공부할 교재를 받아요</h2><p class="body-s muted">${esc(e.name)} · 지금 교재 ${bs.length}권</p>
+        <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}</div>`).join('')}
+        <button class="pick-row add" data-act="sheet-open" data-v="addbook">${ic('plus')} 교재 추가 (열공노트 교재 · 드라이브 · 휴대폰 파일)</button></div>`;
+      cta = `<button class="btn primary l" data-act="ob-next" ${Store.all.length ? '' : 'disabled'}>${Store.all.length ? '다음' : '교재를 추가해 주세요'}</button>`;
+    } else {
+      body = `<h2 class="title-l">준비됐어요! 첫 문제를 풀어 볼까요?</h2><p class="body-s muted">'5분 학습'은 홈에서 언제든 한 번에 시작할 수 있어요. 오답과 복습할 문제를 먼저 골라 ${Quick5.N}문제를 내 줘요.</p>
+        <div class="card section"><b>${esc(e.name)}</b><p class="body-s muted">문제 ${Store.all.length.toLocaleString()} · ${Shelf.ddayText(e)}</p></div>`;
+      cta = `<button class="btn ghost" data-act="ob-skip">홈으로</button><button class="btn primary l" data-act="ob-start" style="flex:2">${ic('play')} 5분 학습 시작</button>`;
+    }
+    return { html: `${this.topBar()}${dots}<div class="ob-body">${body}</div>`, cta };
+  },
+  topBar() { return `<header class="topbar"><h1>시작하기</h1><button class="link" data-act="ob-skip">건너뛰기</button></header>`; }
+};
+
+const homeV47 = V.home;
+V.home = function () {
+  if (Store.ready && Onboard.needed()) return Onboard.view();
+  const r = homeV47.call(this); if (!Store.all.length) return r;
+  r.html = r.html.replace('<section class="card continue">', Today.card() + '<section class="card continue">');
+  return r;
+};
+Object.assign(ACT, {
+  quick5: () => Quick5.start(),
+  'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
+  'ob-next': () => { Onboard.step = Math.min(2, Onboard.step + 1); },
+  'ob-skip': () => { Onboard.done(); },
+  'ob-start': () => { Onboard.done(); Quick5.start(); }
+});
+NO_RENDER.add('quick5'); NO_RENDER.add('ob-start');
+// 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
+CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
+
+window.YG = { Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */
 function boot(data) {
