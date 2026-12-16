@@ -357,6 +357,10 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .sl-new{width:100%;border-style:dashed;color:var(--color-brand-default);font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px}
 .sl-big{padding:16px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}.sl-tokens .chip{min-height:28px;font-size:12px}.sl-big .link{display:inline-flex;align-items:center;font-weight:600}
 .sl-small{display:flex;align-items:center;gap:4px;padding:12px 8px 12px 16px;margin-bottom:8px}.sl-small .grow{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}
+.q5-row{display:flex;gap:8px;align-items:center;margin-top:var(--space-12)}.q5-row .quick5{margin-top:0;flex:1}.row.locked{opacity:.55}
+.step-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--color-brand-default);color:var(--color-on-brand);font-size:12px;margin-right:8px}
+.kind-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kind-grid .card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;text-align:left}.kind-grid .card.on{border-color:var(--color-brand-default);box-shadow:inset 0 0 0 1px var(--color-brand-default)}
+.plus-badge{display:inline-block;font-size:11px;font-weight:700;color:#7C5CD6;background:#F0EBFF;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 .sl-row{display:flex;align-items:center;gap:4px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--color-border-default)}.sl-row:last-child{border-bottom:0}
 .sl-row>.grow{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}.sl-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-tag{align-self:flex-start;font-size:11px;font-weight:700;color:var(--color-brand-default);background:var(--color-brand-subtle);border-radius:6px;padding:1px 6px}
@@ -391,7 +395,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.11.0',
+  version: 'V4.12.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -2499,7 +2503,7 @@ const SL = {
     const all = this.cards(this.filter()).filter(c => !this.meta(c.id, c.ex).hidden), last = all[0];
     const shown = [...all.filter(c => c.star), ...all.filter(c => !c.star)].slice(0, 4);
     return { chips: this.chips('sl-ex'), cont: this.contCard(last),
-      list: `<section class="section"><h3>내 학습카드 <button class="link" data-act="tab" data-v="question">관리 ${ic('chev')}</button></h3>${shown.map(c => this.homeCard(c)).join('')}<button class="card sl-new" data-act="sheet-open" data-v="slAdd">${ic('plus')} 새 학습 시작</button></section>` };
+      list: `<section class="section"><h3>내 학습카드 <button class="link" data-act="tab" data-v="question">관리 ${ic('chev')}</button></h3>${shown.map(c => this.homeCard(c)).join('')}<button class="card sl-new" data-act="sl-add-open">${ic('plus')} 새 학습카드 추가</button></section>` };
   },
   // 학습 탭 '내 학습' = 학습카드 관리
   page() {
@@ -2514,7 +2518,7 @@ const SL = {
       ${SL.chips('sl-ex2')}
       ${list.length ? (tab === 'saved' ? list.map(big).join('') : list.map(c => c.star ? big(c) : small(c)).join('')) : `<p class="state">${tab === 'saved' ? '최근 학습에서 별표를 누르면 여기 고정돼요.' : '학습을 시작하면 여기 자동으로 쌓여요.'}</p>`}
       ${tab === 'saved' && recent.some(c => !c.star) ? `<section class="section"><h3>최근 학습에서 별표 누르면 여기 고정돼요</h3>${recent.filter(c => !c.star).slice(0, 3).map(small).join('')}</section>` : ''}
-      <button class="card sl-new" data-act="sheet-open" data-v="slAdd">${ic('plus')} 학습카드 추가</button>` };
+      <button class="card sl-new" data-act="sl-add-open">${ic('plus')} 학습카드 추가</button>` };
   }
 };
 SHEETS.slMenu = () => {
@@ -2524,10 +2528,36 @@ SHEETS.slMenu = () => {
       : `<button class="pick-row" data-act="sl-rename" data-v="${esc(v)}">✎ 이름 바꾸기</button><button class="pick-row" data-act="sl-star" data-v="${esc(v)}">${ic('star')} ${c.star ? '별표 해제' : '저장한 학습으로 고정'}</button><button class="pick-row danger-t" data-act="sl-del" data-v="${esc(v)}">${ic('close')} 목록에서 삭제 (푼 기록은 남아요)</button>`}</div>
     ${ren ? `<div class="sheet-foot"><button class="btn primary l" data-act="sl-rename-save" data-v="${esc(v)}">저장</button></div>` : ''}`;
 };
-// 학습카드 추가: 학습 방식 고르기 → 설정 화면 → 시작하면 '저장한 학습'에 별표로 저장
-SHEETS.slAdd = () => `<div class="sheet-head"><h2>학습카드 추가</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
-  <div class="sheet-body"><p class="body-s muted" style="margin-bottom:12px">${esc(Shelf.exam().name)} · 학습 방식을 고르고 설정한 뒤 시작하면 학습카드로 저장돼요.</p>
-  ${[['free', 'filter', '자율학습', '과목·유형·연도·오답만 등 조건을 골라서'], ['type', 'layers', '유형별', '같은 유형끼리 묶어 회독'], ['goal', 'note', '목표학습', '시험일에 맞춰 Day별 기본 학습 + 복습'], ['quick5', 'play', '5분 학습', '복습·오답 위주 10문제 바로 시작']].map(([k, i, t, d]) => `<button class="pick-row" data-act="sl-add" data-v="${k}"><span class="ico-box">${ic(i)}</span><span class="grow"><b>${t}</b><span class="caption tert">${d}</span></span>${ic('chev', 'tert')}</button>`).join('')}</div>`;
+// 기능 잠금 (무료/플러스). 지금은 모두 무료 사용자로 두고, 결제가 붙으면 Plan.plus만 바꾸면 돼요
+const Plan = {
+  get plus() { return !!load('yeolgong-plus', false); },
+  FEATURES: { pickCards5: 'plus' }, // 5분 학습에서 학습카드 골라서 풀기
+  can(f) { return this.FEATURES[f] !== 'plus' || this.plus; },
+  badge: () => '<span class="plus-badge">플러스</span>'
+};
+// 학습카드 추가: 시험 → 과목 → 교재 → 학습유형 → (설정 화면) → 시작하면 '저장한 학습'에 저장
+V.slAddPage = function () {
+  const a = UI.addDraft || (UI.addDraft = { ex: Shelf.data.current, sub: ALL, books: null, kind: 'free' });
+  const e = Shelf.exam(a.ex) || Shelf.exam(), bs = Shelf.booksOf(e.id), sel = new Set(a.books || (a.ex === Shelf.data.current ? Shelf.studyIds() : bs.map(b => b.id)));
+  const subs = [...new Set(bs.filter(b => sel.has(b.id)).flatMap(b => b.subjects))].filter(x => !e.subjects.length || e.subjects.includes(x));
+  const step = (n, t, body) => `<section class="section"><h3><span class="step-n">${n}</span>${t}</h3>${body}</section>`;
+  return { html: `${this.top('학습카드 추가', { back: 'sl-back', sync: false })}
+    ${step(1, '시험', `<div class="chips">${Shelf.data.exams.map(x => `<button class="chip ${x.id === e.id ? 'on' : ''}" data-act="add-ex" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>`)}
+    ${step(2, '교재', bs.length ? bs.map(b => `<button class="pick-row ${sel.has(b.id) ? 'on' : ''}" data-act="add-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span></button>`).join('') : '<p class="note">이 시험에 교재가 없어요. 책장에서 교재를 추가해 주세요.</p>')}
+    ${step(3, '과목', `<div class="chips">${[ALL, ...subs].map(x => `<button class="chip ${a.sub === x ? 'on' : ''}" data-act="add-sub" data-v="${esc(x)}">${x === ALL ? '전체 과목' : esc(x)}</button>`).join('')}</div>`)}
+    ${step(4, '학습 유형', `<div class="kind-grid">${[['free', 'filter', '자율학습', '조건 골라 세트로'], ['type', 'layers', '유형별', '유형끼리 묶어 회독'], ['goal', 'note', '목표학습', '시험일까지 Day별']].map(([k, i, t, d]) => `<button class="card ${a.kind === k ? 'on' : ''}" data-act="add-kind" data-v="${k}"><span class="ico-box">${ic(i)}</span><b>${t}</b><span class="caption tert">${d}</span></button>`).join('')}</div><p class="note">다음 화면에서 유형·연도·오답만 같은 세부 조건을 고르고 시작하면 카드로 저장돼요.</p>`)}`,
+    cta: `<button class="btn primary l" data-act="add-next" ${sel.size ? '' : 'disabled'}>다음 · 세부 설정</button>` };
+};
+Object.assign(TAB_OF, { slAddPage: 'question' });
+SHEETS.q5set = () => {
+  const st = Quick5.settings(), can = Plan.can('pickCards5'), on = st.pick && can, cs = SL.cards(Shelf.data.current).filter(c => !SL.meta(c.id, c.ex).hidden);
+  return `<div class="sheet-head"><h2>5분 학습 설정</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+  <div class="sheet-body"><p class="body-s muted" style="margin-bottom:12px">기본: ${esc(Shelf.exam().name)}의 학습카드 문제를 모두 섞어서 복습·오답을 먼저 ${Quick5.N}문제 내요.</p>
+  <label class="row toggle ${can ? '' : 'locked'}"><span><b>학습카드 골라서 풀기</b>${Plan.badge()}<span class="caption tert">${can ? '고른 카드의 문제만 섞어요' : '플러스에서 쓸 수 있어요'}</span></span><input type="checkbox" data-act-change="q5-pick" ${on ? 'checked' : ''} ${can ? '' : 'disabled'}></label>
+  ${on ? cs.map(c => `<button class="pick-row ${st.cards.includes(c.v) ? 'on' : ''}" data-act="q5-card" data-v="${esc(c.v)}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${esc(c.sub)}</span></span></button>`).join('') : ''}</div>
+  <div class="sheet-foot"><button class="btn primary l" data-act="quick5">${ic('play')} 5분 학습 시작</button></div>`;
+};
+CHANGE['q5-pick'] = el => { const st = Quick5.settings(); st.pick = el.checked && Plan.can('pickCards5'); store(Quick5.SET_KEY, st); UI.render(); };
 const sideBeginV48 = Side.begin;
 Side.begin = function (opt, change) { SL.keepSide(); const r = sideBeginV48.call(this, opt, change); SL.keepSide(); return r; };
 // 이어서 학습 = 이 시험에서 마지막으로 푼 학습. 학습별 마지막 시각도 기억해요
@@ -2551,10 +2581,22 @@ const Quick5 = {
     { max: 10, get: () => Store.all.filter(q => !studied(q)).sort(ordered) },                               // 아직 안 푼 문제
     { max: 10, get: () => [...Store.all].sort((a, b) => hist(a).correct - hist(b).correct || ordered(a, b)) } // 덜 맞힌 문제
   ],
+  // 문제 범위 = 이 시험의 학습카드들(자율 조건·목표·저장한 학습)의 문제를 합친 것. 플러스는 카드를 골라서
+  SET_KEY: 'yeolgong-q5',
+  settings() { return { pick: false, cards: [], ...load(this.SET_KEY, {}) }; },
+  pool() {
+    const st = this.settings(), use = st.pick && Plan.can('pickCards5') ? new Set(st.cards) : null, ids = new Set(), ex = Shelf.data.current;
+    for (const c of SL.cards(ex)) {
+      if (SL.meta(c.id, ex).hidden || (use && !use.has(c.v))) continue;
+      const list = c.kind === 'free' ? Free.pool.map(q => q.id) : c.kind === 'goal' ? Goal.plan?.ids || [] : (c.id === (Free.v4.side && SL.sideId(Free.v4.side)) ? Free.v4.side.ids : SL.list(ex).find(x => x.id === c.id)?.snap?.ids || []);
+      list.forEach(id => ids.add(id));
+    }
+    return ids.size ? ids : null;
+  },
   pick() {
-    const out = [], seen = new Set();
+    const out = [], seen = new Set(), pool = this.pool(), inPool = q => q && (!pool || pool.has(q.id));
     for (const r of this.RULES) {
-      let list = []; try { list = r.get() || []; } catch (e) { console.error('[열공노트] 5분 학습 규칙', e); }
+      let list = []; try { list = shuffleArr((r.get() || []).filter(inPool)); if (r.max >= this.N) list.sort((a, b) => hist(a).correct - hist(b).correct); } catch (e) { console.error('[열공노트] 5분 학습 규칙', e); }
       for (const q of list) { if (out.length >= Math.min(r.max, this.N)) break; if (q && !seen.has(q.id)) { seen.add(q.id); out.push(q); } }
     }
     return out;
@@ -2581,7 +2623,7 @@ const Today = {
     return `<section class="card today5">
       <div class="today-top"><span class="grow"><span class="caption tert">${esc(head)}</span><b class="title-m">${t.n === null ? '오늘 할 양 정하기' : `오늘 ${t.n}문제`}</b><span class="body-s muted">${esc(t.sub)}</span></span>
       ${t.d === null ? `<button class="btn secondary sm" data-act="exam-edit" data-v="${esc(e.id)}">시험일 설정</button>` : t.act ? `<button class="btn secondary sm" data-act="${t.act}" data-v="${t.v}">일정 보기</button>` : ''}</div>
-      <button class="btn primary l quick5" data-act="quick5">${ic('play')} 5분 학습 <small>복습·오답 위주 ${Quick5.N}문제</small></button></section>`;
+      <div class="q5-row"><button class="btn primary l quick5" data-act="quick5">${ic('play')} 5분 학습 <small>복습·오답 먼저 ${Quick5.N}문제</small></button><button class="icon-btn" data-act="sheet-open" data-v="q5set" aria-label="5분 학습 설정">${ic('grid')}</button></div></section>`;
   }
 };
 
@@ -2630,9 +2672,22 @@ V.home = function () {
   return r;
 };
 Object.assign(ACT, {
-  quick5: () => Quick5.start(),
+  quick5: () => { UI.sheet = null; Quick5.start(); },
   'sl-go': v => SL.go(v),
-  'sl-add': v => { UI.sheet = null; UI.slAdd = true; if (v === 'quick5') { Quick5.start(); return; } ACT.qtab(v); },
+  'q5-card': v => { const st = Quick5.settings(); toggleIn(st.cards, v); store(Quick5.SET_KEY, st); },
+  'sl-add-open': () => { UI.addDraft = null; UI.go('slAddPage'); },
+  'add-ex': v => { UI.addDraft = { ...UI.addDraft, ex: v, sub: ALL, books: null }; },
+  'add-book': v => { const a = UI.addDraft, e = Shelf.exam(a.ex); a.books = a.books || (a.ex === Shelf.data.current ? Shelf.studyIds() : Shelf.booksOf(e.id).map(b => b.id)).slice(); toggleIn(a.books, v); },
+  'add-sub': v => { UI.addDraft.sub = v; },
+  'add-kind': v => { UI.addDraft.kind = v; },
+  'add-next': () => {
+    const a = UI.addDraft; let change = false;
+    if (a.ex !== Shelf.data.current) { Shelf.data.current = a.ex; change = true; }
+    if (a.books) { const all = Shelf.booksOf(a.ex).map(b => b.id); Shelf.data.study[a.ex] = a.books.length === all.length ? null : [...a.books]; change = true; }
+    if (change) Shelf.commit();
+    if (a.kind !== 'goal' && (a.sub === ALL || Store.all.some(q => q.subject === a.sub))) Free.setSubject(a.sub);
+    UI.slAdd = true; ACT.qtab(a.kind);
+  },
   'sl-back': () => { UI.slAdd = false; UI.qtab = 'mine'; UI.go('question'); },
   'sl-ex': v => { UI.slEx = v; if (v !== 'all' && v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
   'sl-ex2': v => { UI.slEx = v; },
@@ -2649,10 +2704,23 @@ Object.assign(ACT, {
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 
+// 뒤에서 받은 최신 문제·기록 반영 (풀이 중이면 풀이가 끝난 뒤에)
+const Fresh = {
+  pending: null,
+  apply() {
+    const d = this.pending; if (!d || !Store.ready || UI.view === 'solve') return;
+    this.pending = null;
+    if (d.questions) { try { boot0({ questions: d.questions, history: d.history || Store.history, plan: null }); UI.toast(`새 문제를 반영했어요 (${d.questions.length}문제)`); return; } catch (e) { console.error('[열공노트] 새 문제 반영 실패', e); } }
+    if (d.history) { Store.history = d.history; UI.render(); }
+  }
+};
+window.addEventListener('yg-data-updated', e => { Fresh.pending = e.detail; Fresh.apply(); });
+const uiGoFresh = UI.go;
+UI.go = function (view, p) { const r = uiGoFresh.call(this, view, p); if (Fresh.pending && view !== 'solve') setTimeout(() => Fresh.apply(), 0); return r; };
 window.YG = { SL, Type, Side, DayLog, LastRun, Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */

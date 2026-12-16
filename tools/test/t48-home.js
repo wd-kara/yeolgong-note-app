@@ -131,8 +131,7 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   // V4.11: 학습카드 (홈 카드 · 관리 · 추가)
   click(w, '#tabbar [data-v="question"]'); check('tab 학습 → 학습카드', /학습카드/.test(txt()) && Y.UI.qtab === 'mine');
   click(w, '[data-act="sl-tab"][data-v="recent"]'); check('recent has 5분', /5분 학습/.test(txt()), Y.SL.cards().map(c => c.title).join('|'));
-  click(w, '[data-act="sheet-open"][data-v="slAdd"]'); check('add sheet', /학습카드 추가/.test(w.document.querySelector('.sheet')?.textContent || ''));
-  click(w, '[data-act="sl-add"][data-v="type"]'); check('type setup with back', Y.UI.view === 'question' && !!w.document.querySelector('[data-act="sl-back"]'));
+  click(w, '[data-act="sl-add-open"]'); click(w, '[data-act="add-kind"][data-v="type"]'); click(w, '[data-act="add-next"]'); await sleep(30); check('type setup with back', Y.UI.view === 'question' && !!w.document.querySelector('[data-act="sl-back"]'));
   click(w, '[data-act="type-start"]'); await sleep(20);
   const tcard = Y.SL.cards().find(c => /유형/.test(c.title)); check('type card saved & starred', tcard && tcard.star, JSON.stringify(Y.SL.cards().map(c => [c.title, c.star])));
   click(w, '[data-act="solve-close"]'); if (Y.UI.sheet) click(w, '[data-act="sheet-ok"]'); await sleep(20);
@@ -141,5 +140,14 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   Y.UI.go('home'); check('home cards + chips', w.document.querySelectorAll('.sl-card').length >= 2 && !!w.document.querySelector('.ex-chips') && /이어서 학습 · 마지막 학습/.test(txt()));
   check('continue = last (5분)', /5분 학습/.test(w.document.querySelector('.continue').textContent));
   Y.SL.setMeta(five.v, { rename: '출근길 복습' }); Y.UI.render(); check('rename', /출근길 복습/.test(txt()));
+
+  // V4.12: 5분 학습 범위 · 플러스 잠금 · 학습카드 추가 단계
+  Y.UI.sheet = { type: 'q5set' }; Y.UI.render();
+  const tg = w.document.querySelector('[data-act-change="q5-pick"]'); check('q5 pick locked for free', tg && tg.disabled && /플러스/.test(w.document.querySelector('.sheet').textContent));
+  Y.UI.sheet = null; check('q5 pool limited to cards', (() => { const p = Y.Quick5.pool(); return !p || Y.Quick5.pick().every(q => p.has(q.id)); })());
+  click(w, '#tabbar [data-v="question"]'); click(w, '[data-act="sl-add-open"]'); check('add page', Y.UI.view === 'slAddPage' && /학습 유형/.test(txt()));
+  click(w, '[data-act="add-kind"][data-v="type"]'); click(w, '[data-act="add-next"]'); await sleep(30); check('add → type setup', Y.UI.view === 'question' && Y.UI.qtab === 'type' && Y.UI.slAdd === true);
+  // 뒤에서 받은 새 기록 반영
+  Y.UI.go('home'); w.dispatchEvent(new w.CustomEvent('yg-data-updated', { detail: { questions: null, history: { ...Y.Store.history, ZZ: { wrong: 1 } } } })); check('background history applied', !!Y.Store.history.ZZ);
   console.log('errors:', errs);
 })();
