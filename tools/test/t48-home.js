@@ -137,8 +137,8 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   click(w, '#tabbar [data-v="question"]'); check('tab 학습 → 학습카드', /학습카드/.test(txt()) && Y.UI.qtab === 'mine');
   click(w, '[data-act="sl-tab"][data-v="recent"]'); check('recent has 5분', /5분 학습/.test(txt()), Y.SL.cards().map(c => c.title).join('|'));
   click(w, '[data-act="sl-add-open"]'); click(w, '[data-act="add-kind"][data-v="type"]'); click(w, '[data-act="add-next"]'); await sleep(30); check('type setup with back', Y.UI.view === 'question' && !!w.document.querySelector('[data-act="sl-back"]'));
-  click(w, '[data-act="type-start"]'); await sleep(20);
-  const tcard = Y.SL.cards().find(c => /유형/.test(c.title)); check('type card saved & starred', tcard && tcard.star, JSON.stringify(Y.SL.cards().map(c => [c.title, c.star])));
+  click(w, '[data-act="th-toggle"]'); click(w, '[data-act="theory-open"]'); click(w, '[data-act="theory-solve"]'); await sleep(20);
+  const tcard = Y.SL.cards().find(c => /이론학습/.test(c.title)); check('type card saved & starred', tcard && tcard.star, JSON.stringify(Y.SL.cards().map(c => [c.title, c.star])));
   click(w, '[data-act="solve-close"]'); if (Y.UI.sheet) click(w, '[data-act="sheet-ok"]'); await sleep(20);
   const five = Y.SL.cards().find(c => c.title === '5분 학습'); Y.SL.go(five.v); await sleep(20);
   check('resume saved 5분 at its pos', Y.UI.view === 'solve' && Y.Free.v4.side.label === '5분 학습' && Y.Free.v4.side.pos === 1, Y.Free.v4.side.pos);

@@ -1005,7 +1005,7 @@ const Free = {
     return LIVE ? (this.planError ? (this.storageOK ? '서버 저장 실패 · 이 브라우저에는 저장됨' : '위치 저장 실패 · 재시도 필요') : this.saving || this.queued ? '학습 위치 저장 중…' : '학습 위치 저장됨')
       : this.storageOK ? '학습 위치 저장됨 · 이 브라우저' : '학습 위치 저장 불가';
   },
-  validPlan: p => p && (p.version === 1 || p.version === 2) && Array.isArray(p.pool) && p.applied && p.sessions?.[p.study] && ['reading', 'quiz'].includes(p.study) && ['ordered', 'random', 'wrong'].includes(p.mode),
+  validPlan: p => p && (p.version === 1 || p.version === 2) && Array.isArray(p.pool) && p.applied && p.sessions?.[p.study] && ['reading', 'quiz'].includes(p.study) && Object.keys(ORDER_NAMES).includes(p.mode),
   // 문항이 추가·삭제되어도 기존 위치와 답을 문항 ID로 복원 (V1.1.1 reconcileMode 이식)
   reconcileMode(st, oldPool) {
     const ids = this.pool.map(q => q.id), index = new Map(ids.map((id, i) => [id, i])), size = this.setSize(),
@@ -1576,8 +1576,8 @@ const V = {
     const tab = UI.qtab || (Goal.mode === 'goal' && Goal.plan ? 'goal' : 'free');
     if (tab === 'mine') return SL.page.call(this);
     // 학습카드 설정 화면 (학습카드 추가 → 자율·유형별·목표). 위 탭으로 학습 방식을 바꿀 수 있어요
-    const seg = `<div class="seg" role="tablist">${[['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    const r = tab === 'goal' ? this.goalPanel() : tab === 'type' ? this.typePanel() : this.freePanel();
+    const seg = `<div class="seg" role="tablist">${[['free', '자율학습'], ['type', '이론학습'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const r = tab === 'goal' ? this.goalPanel() : tab === 'type' ? this.theoryPanel() : this.freePanel();
     return { html: `${this.top(UI.slAdd ? '학습카드 추가' : '학습 설정', { back: 'sl-back' })}${seg}${r.html}`, cta: r.cta };
   },
   freePanel() {
@@ -1936,6 +1936,7 @@ function solveRunner() { return UI.p.runner || 'free'; }
 function backFromSolve() {
   const r = solveRunner();
   if (r === 'goal') { Goal.pause(); UI.go('question', { tab: 'goal' }); return; }
+  if (r === 'side' && Side.s?.theoryKey) { UI.go('theoryGroup', { key: Side.s.theoryKey }); return; }
   if (r === 'side') { const k = Side.s?.kind; UI.go(k === 'list' ? 'wrong' : k === 'type' ? 'question' : 'wrong', k === 'type' ? { tab: 'type' } : {}); return; }
   UI.go('question', { tab: 'free' });
 }
@@ -2525,7 +2526,7 @@ const SL = {
       ${list.length ? (tab === 'saved' ? list.map(big).join('') : list.map(c => c.star ? big(c) : small(c)).join('')) : `<p class="state">${tab === 'saved' ? '최근 학습에서 별표를 누르면 여기 고정돼요.' : '학습을 시작하면 여기 자동으로 쌓여요.'}</p>`}
       ${tab === 'saved' && recent.some(c => !c.star) ? `<section class="section"><h3>최근 학습에서 별표 누르면 여기 고정돼요</h3>${recent.filter(c => !c.star).slice(0, 3).map(small).join('')}</section>` : ''}
       <button class="card sl-new" data-act="sl-add-open">${ic('plus')} 학습카드 추가</button>
-      <button class="card type-mini section" data-act="go" data-v="theory"><span class="ico-box">${ic('book')}</span><span class="grow"><b>이론공부</b><span class="body-s muted">유형별로 해설·핵심 키워드를 모아 읽고 바로 문제 풀기</span></span>${ic('chev', 'tert')}</button>` };
+` };
   }
 };
 SHEETS.slMenu = () => {
@@ -2552,7 +2553,7 @@ V.slAddPage = function () {
     ${step(1, '시험', `<div class="chips">${Shelf.data.exams.map(x => `<button class="chip ${x.id === e.id ? 'on' : ''}" data-act="add-ex" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>`)}
     ${step(2, '교재', bs.length ? bs.map(b => `<button class="pick-row ${sel.has(b.id) ? 'on' : ''}" data-act="add-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span></button>`).join('') : '<p class="note">이 시험에 교재가 없어요. 책장에서 교재를 추가해 주세요.</p>')}
     ${step(3, '과목', `<div class="chips">${[ALL, ...subs].map(x => `<button class="chip ${a.sub === x ? 'on' : ''}" data-act="add-sub" data-v="${esc(x)}">${x === ALL ? '전체 과목' : esc(x)}</button>`).join('')}</div>`)}
-    ${step(4, '학습 유형', `<div class="kind-grid">${[['free', 'filter', '자율학습', '조건 골라 세트로'], ['type', 'layers', '유형별', '유형끼리 묶어 회독'], ['goal', 'note', '목표학습', '시험일까지 Day별']].map(([k, i, t, d]) => `<button class="card ${a.kind === k ? 'on' : ''}" data-act="add-kind" data-v="${k}"><span class="ico-box">${ic(i)}</span><b>${t}</b><span class="caption tert">${d}</span></button>`).join('')}</div><p class="note">다음 화면에서 유형·연도·오답만 같은 세부 조건을 고르고 시작하면 카드로 저장돼요.</p>`)}`,
+    ${step(4, '학습 유형', `<div class="kind-grid">${[['free', 'filter', '자율학습', '조건 골라 세트로'], ['type', 'book', '이론학습', '유형별 이론 → 관련 문제'], ['goal', 'note', '목표학습', '시험일까지 Day별']].map(([k, i, t, d]) => `<button class="card ${a.kind === k ? 'on' : ''}" data-act="add-kind" data-v="${k}"><span class="ico-box">${ic(i)}</span><b>${t}</b><span class="caption tert">${d}</span></button>`).join('')}</div><p class="note">다음 화면에서 유형·연도·오답만 같은 세부 조건을 고르고 시작하면 카드로 저장돼요.</p>`)}`,
     cta: `<button class="btn primary l" data-act="add-next" ${sel.size ? '' : 'disabled'}>다음 · 세부 설정</button>` };
 };
 Object.assign(TAB_OF, { slAddPage: 'question' });
@@ -2699,7 +2700,11 @@ const Theory = {
 // 이론공부 목록: 큰 챕터(대분류) › 소챕터(중분류) › 유형(세부유형, 키워드 칩) › 설명
 const TheoryRead = { KEY: 'yeolgong-theory-read', all() { return load(this.KEY, {}); }, mark(k) { const m = this.all(); m[k] = Date.now(); store(this.KEY, m); } };
 V.theory = function () {
-  const sub = Type.subject(), subs = CFG.subjects.filter(s => Store.all.some(q => q.subject === s)), read = TheoryRead.all(), open = UI.thOpen || (UI.thOpen = new Set());
+  return { html: `${this.top('이론학습', { back: 'sl-back', sync: false })}${V.theoryPanel.call(this).html}` };
+};
+// 이론학습 (학습 > 이론학습 탭): 유형별 이론(해설 모음)을 먼저 읽고 '관련 문제 풀기'로 그 유형 문제 풀기
+V.theoryPanel = function () {
+  const sub = Type.subject(), subs = [ALL, ...CFG.subjects.filter(s => Store.all.some(q => q.subject === s))], read = TheoryRead.all(), open = UI.thOpen || (UI.thOpen = new Set());
   const tree = new Map();
   for (const g of Type.groups(sub, 'topic')) {
     const p = g.key.split(' / '), mj = p.slice(0, 2).join(' / '), md = p.slice(0, 3).join(' / ');
@@ -2711,9 +2716,10 @@ V.theory = function () {
     return `<div class="card th-major"><button class="th-head" data-act="th-toggle" data-v="${esc(mj)}"><span class="num-badge ${pr.r === pr.n ? 'done' : ''}">${i + 1}</span><span class="grow"><b>${esc(leaf(mj))}</b><span class="caption tert">유형 ${pr.n} · 문제 ${all.reduce((a, g) => a + g.qs.length, 0)} · 읽음 ${pr.r}/${pr.n}</span>${SL.mini(pr.p)}</span>${ic(on ? 'up' : 'down', 'tert')}</button>
       ${on ? [...mids].map(([md, gs]) => `<div class="th-mid"><p class="th-mid-t">${esc(leaf(md))} <span class="caption tert">${prog(gs).r}/${gs.length}</span></p>${gs.map(g => { const kw = Theory.note(g).kw.slice(0, 3); return `<button class="th-topic ${read[g.key] ? 'read' : ''}" data-act="theory-open" data-v="${esc(g.key)}"><span class="grow"><b>${read[g.key] ? '✓ ' : ''}${esc(g.label)}</b>${kw.length ? `<span class="chips">${kw.map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</span>` : ''}</span>${ic('chev', 'tert')}</button>`; }).join('')}</div>`).join('') : ''}</div>`;
   }).join('');
-  return { html: `${this.top('이론공부', { back: 'sl-back', sync: false })}
+  return { html: `
     <div class="chips scroll" style="margin-top:16px">${subs.map(s => `<button class="chip ${sub === s ? 'on' : ''}" data-act="type-subject" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-    <p class="note">큰 챕터 › 소챕터 › 유형 순서예요. 유형을 누르면 핵심 키워드와 해설을 모아 보여 주고, 바로 그 유형 문제를 풀 수 있어요.</p>
+    <p class="note">큰 챕터 › 소챕터 › 유형 순서예요. 유형을 누르면 이론(해설 모음)을 먼저 보고, 아래 '관련 문제 풀기'로 그 유형 문제를 풀어요.</p>
+    <section class="section"><div class="seg">${Type.SORTS.filter(x => x[0] !== 'custom').map(([k, l]) => `<button data-act="type-sort" data-v="${k}" class="${Type.sort() === k ? 'on' : ''}">${l}</button>`).join('')}</div></section>
     <section class="section">${html || '<p class="state">이 과목에 등록된 문제가 없어요</p>'}</section>` };
 };
 V.theoryGroup = function () {
@@ -2725,7 +2731,7 @@ V.theoryGroup = function () {
     ${n.kw.length ? `<section class="section"><h3>핵심 키워드</h3><div class="chips">${n.kw.map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</div></section>` : ''}
     <section class="section"><h3>개념 정리 <span class="caption tert">문제 ${g.qs.length}개의 해설</span></h3>
       ${g.qs.map(q => { const fs = n.facts.filter(f => f.q === q); if (!fs.length && !q.explanationText) return ''; return `<div class="card th-card"><p class="caption tert">${q.year} 제${q.exam}회 ${q.number}번 · ${esc(q.question).slice(0, 60)}</p>${fs.map(f => `<p class="th-fact">${mark(f.t, hl(q))}</p>`).join('')}${q.explanationText ? `<details class="optx"><summary>원문 해설</summary><div>${mark(q.explanationText, (q.highlights || {}).original)}</div></details>` : ''}</div>`; }).join('')}</section>`,
-    cta: `<button class="btn primary l" data-act="theory-solve" data-v="${esc(g.key)}">${ic('play')} 이 유형 문제 풀기 (${g.qs.length})</button>` };
+    cta: `<button class="btn primary l" data-act="theory-solve" data-v="${esc(g.key)}">${ic('play')} 관련 문제 풀기 (${g.qs.length}문제)</button>` };
 };
 Object.assign(TAB_OF, { theory: 'question', theoryGroup: 'question' });
 // 첫 실행 시험 고르기: 열공노트 교재(교재정보 '시험' 칸)가 있는 시험 + 예시 + 내 시험
@@ -2825,8 +2831,8 @@ Object.assign(ACT, {
   },
   'theory-open': v => UI.go('theoryGroup', { key: v }),
   'th-toggle': v => { const o = UI.thOpen || (UI.thOpen = new Set()); o.has(v) ? o.delete(v) : o.add(v); },
-  'theory-back': () => UI.go('theory'),
-  'theory-solve': v => { const g = Type.groups(Type.subject(), 'topic').find(x => x.key === v); if (g) Side.begin({ kind: 'quick', ids: g.qs.map(q => q.id), label: '유형 · ' + g.label }); },
+  'theory-back': () => { UI.qtab = 'type'; UI.go('question', { tab: 'type' }); },
+  'theory-solve': v => { const g = Type.groups(Type.subject(), 'topic').find(x => x.key === v); if (g) Side.begin({ kind: 'quick', ids: g.qs.map(q => q.id), label: '이론학습 · ' + g.label, theoryKey: g.key }); },
   'ob-exam-name': v => { const o = Onboard.pick(); o.name = v; o.custom = false; o.off = []; o.error = ''; },
   'ob-cat': v => { Onboard.pick().cat = v; },
   'ob-exam-custom': () => { const v = ($('ob-q')?.value || '').trim(); if (!v) { UI.toast('시험 이름을 적어 주세요'); return; } const o = Onboard.pick(); o.name = v; o.custom = true; o.off = []; },
