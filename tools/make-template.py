@@ -17,6 +17,11 @@ for col, w in zip('ABCDEFGHIJKLMNOP', [12, 60, 22, 22, 22, 22, 22, 14, 40, 8, 8,
 for row in ws.iter_rows(min_row=2):
     for c in row: c.alignment = Alignment(wrap_text=True, vertical='top')
 ws.freeze_panes = 'A2'
+# 두 번째 탭: 교재정보 (열공노트 교재 폴더에 올릴 때 앱에 보일 요약·제목)
+wi = wb.create_sheet('교재정보')
+for r in [['항목', '내용'], ['요약', '이 교재를 한두 줄로 소개해 주세요. 앱의 열공노트 교재 목록에 보여요.'], ['제목', '(선택) 비워 두면 파일·폴더 이름을 써요']]: wi.append(r)
+for c in wi[1]: c.font = Font(bold=True, color='FFFFFF'); c.fill = PatternFill('solid', fgColor='2F5BEA')
+wi.column_dimensions['A'].width = 10; wi.column_dimensions['B'].width = 70
 wb.save(os.path.join(out, '열공노트_교재양식.xlsx'))
 with open(os.path.join(out, '열공노트_교재양식.csv'), 'w', encoding='utf-8-sig', newline='') as f:
     csv.writer(f).writerows([head] + rows)

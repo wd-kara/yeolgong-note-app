@@ -292,15 +292,24 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 
 /* ═══ V4.3 시험 · 교재 (책장) ═══ */
 .exam-switch{display:inline-flex;align-items:center;gap:4px;min-height:32px;font-size:14px;font-weight:700;color:var(--color-text-secondary)}.exam-switch .ic{width:16px;height:16px}
-.book-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
-.book-mini{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:10px;min-height:132px}
-.book-mini.off{opacity:.55}.book-mini b{font-size:12px;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.book-mini.add{align-items:center;justify-content:center;border:1.5px dashed var(--color-text-tertiary);background:none;color:var(--color-text-secondary);font-size:12px;font-weight:600}
-.cover{display:flex;align-items:flex-end;height:56px;border-radius:var(--radius-sm);color:#fff;font-size:11px;font-weight:700;line-height:14px;padding:6px;overflow:hidden}
-.cover.sm{width:52px;height:64px;flex:none}
-.book-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:var(--space-12)}
-.book-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px}.book-card .cover{height:88px;font-size:13px;line-height:18px}.book-card b{font-size:14px;line-height:20px}
-.book-card .del{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:50%;border:2px solid var(--color-bg-surface);background:var(--color-feedback-wrong);color:#fff;font-weight:700}
+/* 책 표지: 이미지가 있으면 이미지, 없으면 제목으로 그린 기본 표지 (3:4, 왼쪽 책등) */
+.cover{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:100%;aspect-ratio:3/4;border-radius:3px 8px 8px 3px;background:var(--c,#2F5BEA) linear-gradient(140deg,rgba(255,255,255,.2),rgba(255,255,255,0) 55%);color:#fff;padding:10px 8px 8px 14px;overflow:hidden;box-shadow:inset 5px 0 0 rgba(0,0,0,.18),0 2px 6px rgba(16,24,40,.18);text-align:left}
+.cover i{font-style:normal;font-weight:800;font-size:13px;line-height:17px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.cover small{font-size:9px;line-height:12px;font-weight:700;opacity:.75}
+.cover.img{padding:0;background:var(--color-bg-subtle)}.cover.img img{display:block;width:100%;height:100%;object-fit:cover}
+.cover.img::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 4px 0 0 rgba(0,0,0,.14)}
+.cover.sm{width:54px;flex:none;padding:6px 4px 5px 9px;box-shadow:inset 3px 0 0 rgba(0,0,0,.18),0 1px 3px rgba(16,24,40,.18)}.cover.sm i{font-size:10px;line-height:13px;-webkit-line-clamp:4}.cover.sm small{display:none}
+.cover.img.sm{padding:0}.cover.sm i{word-break:break-all}.store-item .grow{flex:1;min-width:0}
+.book-row{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:none}.book-row::-webkit-scrollbar{display:none}
+.book-mini{flex:0 0 92px;display:flex;flex-direction:column;gap:6px;text-align:left;background:none;border:0;padding:0}
+.book-mini.off .cover{opacity:.45}.book-mini b{font-size:12px;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book-mini.add .cover{align-items:center;justify-content:center;gap:4px;background:none;box-shadow:none;border:1.5px dashed var(--color-text-tertiary);color:var(--color-text-secondary);font-size:12px;font-weight:600;padding:0}
+.book-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;margin-top:var(--space-12)}
+.book-card{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0}.book-card b{font-size:13px;line-height:18px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book-card .del{position:absolute;top:-8px;right:-8px;z-index:1;width:30px;height:30px;border-radius:50%;border:2px solid var(--color-bg-surface);background:var(--color-feedback-wrong);color:#fff;font-weight:700}
+.cv-btn{position:absolute;left:10px;right:6px;bottom:8px;display:flex;align-items:center;justify-content:center;min-height:30px;border-radius:8px;background:rgba(15,17,21,.72);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.cv-wrap{position:relative;display:block;cursor:pointer}.cv-wrap .cover small{visibility:hidden}.warn-t{color:#8A5A00}
+.cv-reset{font-size:11px;color:var(--color-text-tertiary);text-align:left;padding:2px 0;min-height:24px}
 .src{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;white-space:nowrap;flex:none}
 .src-ygn{background:var(--color-brand-subtle);color:var(--color-brand-default)}.src-drive{background:var(--color-feedback-correct-subtle);color:var(--color-feedback-correct)}.src-phone{background:#FFF4D6;color:#8A5A00}
 .crumbs{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--color-text-secondary);margin:4px 0 12px}.crumbs span{background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:6px;padding:2px 8px}
@@ -537,6 +546,30 @@ const DEFAULT_SUBJECTS = [...CFG.subjects];
 const SRC = { ygn: '열공노트', drive: '구글 시트', phone: '휴대폰' };
 const BUILTIN_BOOK = 'ygn-bank';
 const BUILTIN_TITLE = '손해사정사 1차 기출문제집';
+/* 교재 표지: 열공노트 교재는 서버가 보내 준 표지, 사용자가 고른 사진은 '내 표지'(서버 업데이트로 덮어쓰지 않음).
+   없으면 제목으로 기본 표지를 그려요. 기기(localStorage)에 작은 이미지로 저장합니다. */
+const COVER_KEY = id => 'yeolgong-cover-' + id;
+const Covers = {
+  mem: new Map(),
+  rec(id) { if (!this.mem.has(id)) this.mem.set(id, load(COVER_KEY(id), null)); return this.mem.get(id); },
+  get(id) { const c = this.rec(id); return c && c.src || ''; },
+  mine(id) { const c = this.rec(id); return !!(c && c.by === 'user'); },
+  set(id, src, by = 'ygn') { if (!src) return this.del(id); const v = { src, by }; if (!store(COVER_KEY(id), v)) throw Error('기기 저장 공간이 부족해요'); this.mem.set(id, v); },
+  del(id) { this.mem.set(id, null); try { localStorage.removeItem(COVER_KEY(id)); } catch (e) {} },
+  fromServer(id, src) { if (!this.mine(id)) try { this.set(id, src, 'ygn'); } catch (e) { console.warn('[열공노트] 표지 저장 실패', e); } },
+  // 휴대폰 사진 → 360×480 안으로 줄인 JPEG
+  async fromFile(file) {
+    if (!/^image\//.test(file.type || '')) throw Error('이미지 파일을 골라 주세요.');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(Error('이미지를 읽지 못했어요.')); i.src = url; });
+      const k = Math.min(1, 360 / img.naturalWidth, 480 / img.naturalHeight), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    } finally { URL.revokeObjectURL(url); }
+  }
+};
 const isLocalQ = q => !!q && q.bookId && q.bookId !== BUILTIN_BOOK;
 
 /* 교재 문제 저장소: 메모리에 올려 두고(화면은 동기로 읽음) Cache Storage에 보관. 안 되면 localStorage. */
@@ -659,6 +692,7 @@ const Shelf = {
     this.data.books = this.data.books.filter(b => b.id !== id);
     for (const k of Object.keys(this.data.study)) if (Array.isArray(this.data.study[k])) this.data.study[k] = this.data.study[k].filter(x => x !== id);
     if (id !== BUILTIN_BOOK) BookStore.del(id);  // 푼 기록(LocalHist)은 남겨서 다시 추가하면 이어집니다
+    Covers.del(id);
   },
   // 교재 저장 (새 교재 또는 같은 id 교재 업데이트). opt: { id, ver, catalogId }
   async addImported(title, source, qs, examId, opt = {}) {
@@ -666,7 +700,7 @@ const Shelf = {
     const subjects = [...new Set(qs.map(q => q.subject))];
     const rows = qs.map((q, i) => ({ ...q, id: id + '::' + (q.id || i + 1), source: q.source || title }));
     await BookStore.put(id, rows);
-    const old = this.book(id), meta = { id, title, source, subjects, count: rows.length, examIds: old ? old.examIds : [], ver: opt.ver || '', updatedAt: Date.now() };
+    const old = this.book(id), meta = { id, title, source, subjects, count: rows.length, examIds: old ? old.examIds : [], ver: opt.ver || '', desc: opt.desc || '', updatedAt: Date.now() };
     if (old) Object.assign(old, meta); else this.data.books.push(meta);
     if (examId) this.linkBook(id, examId, true);
     return id;
@@ -762,7 +796,7 @@ const SheetLink = {
     return { title: r.title, ...Importer.normalize(Importer.table(r.rows)) };
   }
 };
-/* 열공노트 제공 교재 목록 (DB 시트의 '교재목록' 탭 → Code.gs getCatalogV4). 관리자 페이지는 다음 단계. */
+/* 열공노트 제공 교재 목록 (관리자 드라이브의 '열공노트 교재' 폴더 + 예전 '교재목록' 탭 → Code.gs getCatalogV4). */
 const Catalog = {
   list: null, error: '', loading: false,
   async fetch() {
@@ -778,7 +812,8 @@ const Catalog = {
     }
     const r = await Api.call('getBook', item.id), n = Importer.normalize(Importer.table(r.rows));
     if (!n.ok.length) throw Error('교재에 읽을 수 있는 문제가 없어요. ' + (n.errors[0] || ''));
-    await Shelf.addImported(item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: r.ver });
+    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: r.ver, desc: r.desc || item.desc });
+    if ('cover' in r) Covers.fromServer(item.id, r.cover);
     return { count: n.ok.length, errors: n.errors.length };
   }
 };
@@ -2033,6 +2068,10 @@ window.addEventListener('beforeunload', e => { if (LIVE && (Goal.dirty || Rec.pe
 const srcBadge = s => `<span class="src src-${s}">${SRC[s] || s}</span>`;
 const COVER = ['#2F5BEA', '#1E9E62', '#B7791F', '#7C5CD6', '#5B6270', '#D0533F'];
 const coverOf = b => COVER[[...b.id].reduce((a, c) => a + c.charCodeAt(0), 0) % COVER.length];
+// 표지 한 장: src(이미지)가 있으면 이미지, 없으면 제목으로 그린 기본 표지
+const coverHtml = (b, cls = '', src = Covers.get(b.id)) => src
+  ? `<span class="cover img ${cls}"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`
+  : `<span class="cover ${cls}" style="--c:${coverOf(b)}"><i>${esc(b.title)}</i><small>열공노트</small></span>`;
 const SV = {
   emptyExam() {
     const e = Shelf.exam();
@@ -2044,8 +2083,8 @@ const SV = {
   homeBooks() {
     const bs = Shelf.booksOf(), on = new Set(Shelf.studyIds());
     return `<section class="section"><h3>내 교재 <button class="link" data-act="go" data-v="shelf">책장 전체</button></h3><div class="book-row">
-      ${bs.map(b => `<button class="book-mini ${on.has(b.id) ? '' : 'off'}" data-act="sheet-open" data-v="study"><span class="cover" style="background:${coverOf(b)}">${esc(b.title)}</span><b>${esc(b.title)}</b><span class="caption tert">${SRC[b.source]} · ${on.has(b.id) ? '학습 중' : '쉬는 중'}</span></button>`).join('')}
-      <button class="book-mini add" data-act="sheet-open" data-v="addbook">${ic('plus')}<span>교재 추가</span></button></div></section>`;
+      ${bs.map(b => `<button class="book-mini ${on.has(b.id) ? '' : 'off'}" data-act="sheet-open" data-v="study">${coverHtml(b)}<b>${esc(b.title)}</b><span class="caption tert">${on.has(b.id) ? '학습 중' : '쉬는 중'}</span></button>`).join('')}
+      <button class="book-mini add" data-act="sheet-open" data-v="addbook"><span class="cover">${ic('plus')}<span>교재 추가</span></span></button></div></section>`;
   },
   deskSection() {
     const e = Shelf.exam(), bs = Shelf.booksOf(), st = Shelf.studyIds();
@@ -2075,9 +2114,18 @@ const SV = {
     const f = UI.shelfFilter || 'all', bs = Shelf.data.books.filter(b => f === 'all' || b.source === f);
     return { html: `${this.top('책장', { back: 'go-desk', sync: false, right: `<button class="link" data-act="shelf-edit" style="padding:0 8px">${UI.shelfEdit ? '완료' : '편집'}</button>` })}
       <div class="chips scroll">${[['all', '전체'], ['ygn', '열공노트'], ['drive', '구글 시트'], ['phone', '휴대폰']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="shelf-filter" data-v="${k}">${l}</button>`).join('')}</div>
-      ${bs.length ? `<div class="book-grid">${bs.map(b => `<div class="card book-card"><span class="cover" style="background:${coverOf(b)}">${esc(b.title)}</span><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.length}과목</span><span class="caption tert">${b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean).map(esc).join(', ') || '연결된 시험 없음'}</span><span>${srcBadge(b.source)}</span>${UI.shelfEdit ? `<button class="del" data-act="book-del" data-v="${b.id}" aria-label="${esc(b.title)} 삭제">−</button>` : ''}</div>`).join('')}</div>` : '<p class="state">이 방식으로 추가한 교재가 없어요.</p>'}
-      <p class="note">교재를 지우면 이 기기의 교재 사본이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.</p>`,
+      ${bs.length ? `<div class="book-grid">${bs.map(b => this.bookCard(b)).join('')}</div>` : '<p class="state">이 방식으로 추가한 교재가 없어요.</p>'}
+      <p class="note">${UI.shelfEdit ? '표지를 눌러 휴대폰 사진으로 바꿀 수 있어요. ' : ''}교재를 지우면 이 기기의 교재 사본이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.</p>`,
       cta: `<button class="btn primary l" data-act="sheet-open" data-v="addbook">+ 교재 추가</button>` };
+  },
+  bookCard(b) {
+    const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
+    return `<div class="book-card" title="${esc(exams.join(', '))}">
+      ${ed ? `<label class="cv-wrap">${coverHtml(b)}<span class="cv-btn">표지 바꾸기</span><input type="file" accept="image/*" data-act-change="cover-file" data-v="${esc(b.id)}" hidden></label>` : coverHtml(b)}
+      <b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.length}과목</span>
+      ${exams.length ? '' : '<span class="caption warn-t">시험에 연결 안 됨</span>'}<span>${srcBadge(b.source)}</span>
+      ${ed && Covers.mine(b.id) ? `<button class="cv-reset" data-act="cover-reset" data-v="${esc(b.id)}">${b.source === 'ygn' && !b.builtin ? '열공노트 표지로' : '기본 표지로'}</button>` : ''}
+      ${ed ? `<button class="del" data-act="book-del" data-v="${b.id}" aria-label="${esc(b.title)} 삭제">−</button>` : ''}</div>`;
   },
   storeView() {
     const tab = UI.storeTab || 'ygn', C = Catalog;
@@ -2087,7 +2135,7 @@ const SV = {
       const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
       const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
       const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
-      return `<div class="card store-item"><span class="cover sm" style="background:${coverOf({ id })}">${esc(c.title)}</span><span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.desc ? esc(c.desc) + ' · ' : ''}문제 ${Number(count || 0).toLocaleString()}</span><span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+      return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', c.cover || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.desc ? esc(c.desc) + ' · ' : ''}문제 ${Number(count || 0).toLocaleString()}</span><span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
     };
     const list = C.list || [];
     return { html: `${this.top('열공노트 교재', { back: 'go-shelf', sync: false })}
@@ -2096,7 +2144,7 @@ const SV = {
         ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
         ${list.map(item).join('')}
         ${C.list && !list.length ? '<p class="state">아직 제공하는 교재가 없어요.</p>' : ''}
-        <p class="note">열공노트 교재는 문제 DB 시트의 '교재목록' 탭에 등록된 교재예요. 시트를 고치면 여기에 '업데이트'가 떠요. (관리자 페이지 준비 중)</p>`
+        <p class="note">열공노트가 드라이브 교재 폴더에 올린 교재예요. 교재나 표지가 바뀌면 여기에 '업데이트'가 떠요.</p>`
         : `<div class="card state"><b>학원 제휴 교재는 준비 중이에요</b><p class="body-s" style="margin-top:6px">제휴 학원의 문제집을 구매해 바로 책장에 넣을 수 있게 할 예정이에요.</p></div>`}` };
   },
   driveView() {
@@ -2258,6 +2306,11 @@ Object.assign(ACT, {
   'study-save': () => { const all = Shelf.booksOf().map(b => b.id), sel = UI.sheet.sel || Shelf.studyIds(); Shelf.data.study[Shelf.data.current] = sel.length === all.length ? null : [...sel]; Shelf.commit(`교재 ${sel.length}권으로 학습해요`); },
   'shelf-filter': v => { UI.shelfFilter = v; },
   'shelf-edit': () => { UI.shelfEdit = !UI.shelfEdit; },
+  'cover-reset': v => {
+    Covers.del(v); const c = (Catalog.list || []).find(x => x.id === v);
+    if (c && c.cover) Covers.set(v, c.cover, 'ygn');   // 열공노트 교재는 받아 둔 목록의 표지로 되돌림 (없으면 다음 업데이트 때)
+    UI.toast('표지를 되돌렸어요');
+  },
   'book-del': v => { const b = Shelf.book(v); UI.confirm(`'${b.title}'을(를) 책장에서 지울까요?`, '이 기기의 교재 사본과 시험 연결이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.', '삭제', () => { Shelf.removeBook(v); Shelf.commit('교재를 지웠어요'); }); },
   'store-tab': v => { UI.storeTab = v; },
   'store-reload': () => { Catalog.list = null; Catalog.error = ''; Catalog.fetch().then(() => UI.render()); },
@@ -2284,6 +2337,12 @@ Object.assign(ACT, {
 });
 NO_RENDER.add('go'); NO_RENDER.add('go-desk'); NO_RENDER.add('go-shelf');
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
+CHANGE['cover-file'] = async el => {
+  const file = el.files && el.files[0], id = el.dataset.v; if (!file || !Shelf.book(id)) return;
+  try { Covers.set(id, await Covers.fromFile(file), 'user'); UI.toast('표지를 바꿨어요'); }
+  catch (e) { UI.toast(e.message || '표지를 바꾸지 못했어요'); }
+  UI.render();
+};
 CHANGE['imp-file'] = async el => {
   const file = el.files && el.files[0]; if (!file) return;
   UI.imp = { from: 'file', name: file.name, busy: true, title: file.name.replace(/\.[^.]+$/, '') }; UI.render();
@@ -2291,7 +2350,7 @@ CHANGE['imp-file'] = async el => {
   catch (e) { Object.assign(UI.imp, { busy: false, ok: null, errors: [], error: e.message }); }
   UI.render();
 };
-window.YG = { Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
+window.YG = { Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */
 function boot(data) {
