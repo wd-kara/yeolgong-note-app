@@ -328,6 +328,8 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .search-row{display:flex;gap:8px;margin-top:4px}.search-row .input{flex:1}
 .drv-file{width:100%;text-align:left;background:none;border:0;gap:12px}.ico-s{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--color-brand-subtle);color:var(--color-brand-default)}
 .paste{margin-top:12px;padding:12px 16px;border-radius:var(--radius-md,12px);background:var(--color-bg-surface,#fff);border:1px solid var(--color-border-default)}.paste summary{font-weight:600;cursor:pointer;min-height:28px}.paste textarea{width:100%;margin-top:8px;font-size:14px;min-height:120px}
+.subj-in{width:100%;box-sizing:border-box;min-height:88px;padding:12px 14px;resize:vertical;font:inherit;margin:4px 0 8px}
+.subj-mine{margin:4px 0 8px;padding:12px 14px}.subj-mine p{margin:4px 0 0;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -353,7 +355,7 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.4.0',
+  version: 'V4.6.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -369,7 +371,28 @@ const CFG = {
   }
 };
 const ALL = '전체';
-const MARKS = '①②③④';
+const MARKS = '①②③④⑤';
+/* V4.6 문제 형태: 보기 2~5개 객관식 · 보기 칸이 모두 비면 주관식 (서버 shapeQuestion_과 같은 규칙)
+   주관식 기록은 객관식과 같은 자리에 1(맞음)·0(틀림)으로 저장 → 오답노트·통계·목표학습이 그대로 동작 */
+const isSubj = q => q && q.type === 'subjective';
+const QShape = {
+  build(opts, rawAnswer, exps) {
+    opts = (opts || []).map(o => String(o ?? '').trim());
+    while (opts.length && !opts[opts.length - 1]) opts.pop();
+    if (!opts.length) {
+      const texts = String(rawAnswer ?? '').split(/\s*(?:\||\n)\s*/).map(x => x.trim()).filter(Boolean);
+      if (!texts.length) throw Error('주관식 정답을 적어 주세요');
+      return { type: 'subjective', options: [], answer: 1, acceptedAnswers: [1], answerTexts: texts, explanations: [] };
+    }
+    if (opts.length < 2 || opts.length > 5 || opts.some(o => !o)) throw Error('보기는 1번부터 빈칸 없이 2~5개 적어 주세요');
+    const n = opts.length, ans = String(rawAnswer ?? '').replace(/[①②③④⑤]/g, m => MARKS.indexOf(m) + 1).split(/[,，、\s]+/).filter(Boolean).map(Number);
+    if (!ans.length || ans.some(a => !(Number.isInteger(a) && a >= 1 && a <= n))) throw Error(`정답은 1~${n} 숫자로 적어 주세요`);
+    return { type: 'choice', options: opts, answer: ans[0], acceptedAnswers: [...new Set(ans)], explanations: opts.map((_, i) => String((exps || [])[i] ?? '')) };
+  },
+  norm: x => String(x ?? '').normalize('NFC').toLowerCase().replace(/[\s.,·'"`()[\]{}~!?:;/-]/g, ''),
+  match(q, text) { const t = this.norm(text); return !!t && (q.answerTexts || []).some(a => this.norm(a) === t); },
+  ident: q => (q.options || []).map((_, i) => i)
+};
 const DAY = 86400000;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -449,13 +472,13 @@ function ordered(a, b) {
 }
 // 선지 순서 변경이 안전한지 (V1.1.1 규칙 그대로)
 function canShuffle(q) {
-  return q.options.length === 4 && q.shuffleSafe !== false &&
+  return !isSubj(q) && q.options.length >= 2 && q.shuffleSafe !== false &&
     !/[①②③④⑤]|(?:위|앞|아래|다른|모든)\s*(?:의\s*)?(?:선지|보기|항목|답|내용)|(?:[1-5]|[일이삼사오])\s*번\s*(?:과|와|및|의|모두|부터|중|은|는|이|가)|(?:이상|위의 것)\s*(?:모두|없음)|순서대로|모두 해당/.test([q.question, ...q.options].join(' '));
 }
-function newOrder(q, change, old = [0, 1, 2, 3]) {
-  let a = old.slice();
+function newOrder(q, change, old = QShape.ident(q)) {
+  let a = old.length === q.options.length ? old.slice() : QShape.ident(q);
   if (change && canShuffle(q)) { shuffleArr(a); if (a.every((v, i) => v === old[i])) [a[0], a[1]] = [a[1], a[0]]; }
-  if (!canShuffle(q)) a = [0, 1, 2, 3];
+  if (!canShuffle(q)) a = QShape.ident(q);
   return a;
 }
 
@@ -653,10 +676,10 @@ Shelf.init();
 
 /* 휴대폰 파일 → 문제 목록 (CSV · JSON · 엑셀). 열 이름은 한글·영문 둘 다 받아요. */
 const IMPORT_COLS = {
-  subject: ['subject', '과목'], question: ['question', '문제', '지문'], option1: ['option1', '보기1', '①'], option2: ['option2', '보기2', '②'], option3: ['option3', '보기3', '③'], option4: ['option4', '보기4', '④'],
+  subject: ['subject', '과목'], question: ['question', '문제', '지문'], option1: ['option1', '보기1', '①'], option2: ['option2', '보기2', '②'], option3: ['option3', '보기3', '③'], option4: ['option4', '보기4', '④'], option5: ['option5', '보기5', '⑤'],
   answer: ['answer', '정답'], explanationText: ['explanationText', 'explanation', '해설'], year: ['year', '연도'], exam: ['exam', '회차'], number: ['number', '번호'],
   topic: ['topic', '유형', '세부유형'], categoryLarge: ['categoryLarge', '대분류'], categoryMiddle: ['categoryMiddle', '중분류'], id: ['id', '문항ID'],
-  explanation1: ['explanation1', '해설1'], explanation2: ['explanation2', '해설2'], explanation3: ['explanation3', '해설3'], explanation4: ['explanation4', '해설4']
+  explanation1: ['explanation1', '해설1'], explanation2: ['explanation2', '해설2'], explanation3: ['explanation3', '해설3'], explanation4: ['explanation4', '해설4'], explanation5: ['explanation5', '해설5']
 };
 const jsonish = (v, d) => { if (v && typeof v === 'object') return v; try { const j = JSON.parse(String(v || '')); return j && typeof j === 'object' ? j : d; } catch (e) { return d; } };
 const Importer = {
@@ -679,7 +702,7 @@ const Importer = {
     if (rows.length < 2) throw Error('제목 줄과 문제 줄이 있어야 해요.');
     const head = rows[0].map(h => String(h).trim()), ix = {};
     for (const [k, names] of Object.entries(IMPORT_COLS)) { const i = head.findIndex(h => names.some(n => n.toLowerCase() === h.toLowerCase())); if (i >= 0) ix[k] = i; }
-    const miss = ['subject', 'question', 'option1', 'option2', 'option3', 'option4', 'answer'].filter(k => ix[k] === undefined);
+    const miss = ['subject', 'question', 'answer'].filter(k => ix[k] === undefined);  // 보기 열이 없으면 주관식
     if (miss.length) throw Error('필요한 열이 없어요: ' + miss.map(k => IMPORT_COLS[k][1]).join(', '));
     return rows.slice(1).map(r => Object.fromEntries(Object.entries(ix).map(([k, i]) => [k, r[i] ?? ''])));
   },
@@ -694,15 +717,13 @@ const Importer = {
     const ok = [], errors = [], yr = new Date().getFullYear();
     list.forEach((r, i) => {
       try {
-        const opts = Array.isArray(r.options) ? r.options.map(String) : [1, 2, 3, 4].map(n => String(r['option' + n] ?? '').trim());
-        const ans = String(Array.isArray(r.acceptedAnswers) ? r.acceptedAnswers.join(',') : r.answer ?? '').replace(/[①②③④]/g, m => '①②③④'.indexOf(m) + 1).split(/[,，、\s]+/).filter(Boolean).map(Number);
         if (!String(r.subject || '').trim() || !String(r.question || '').trim()) throw Error('과목·문제가 비어 있어요');
-        if (opts.length !== 4 || opts.some(o => !o)) throw Error('보기 4개가 모두 있어야 해요');
-        if (!ans.length || ans.some(n => ![1, 2, 3, 4].includes(n))) throw Error('정답은 1~4로 적어 주세요');
-        const ex = Array.isArray(r.explanations) ? r.explanations : [1, 2, 3, 4].map(n => String(r['explanation' + n] ?? ''));
+        const raw = Array.isArray(r.answerTexts) && r.answerTexts.length ? r.answerTexts.join('|') : Array.isArray(r.acceptedAnswers) ? r.acceptedAnswers.join(',') : r.answer;
+        const shape = QShape.build(Array.isArray(r.options) ? r.options : [1, 2, 3, 4, 5].map(n => r['option' + n]), raw,
+          Array.isArray(r.explanations) ? r.explanations : [1, 2, 3, 4, 5].map(n => r['explanation' + n]));
         ok.push({ id: String(r.id || i + 1), subject: String(r.subject).trim(), year: Number(r.year) || yr, exam: Number(r.exam) || 1, number: Number(r.number) || i + 1,
           topic: String(r.topic || ''), categoryLarge: String(r.categoryLarge || '미분류'), categoryMiddle: String(r.categoryMiddle || '미분류'),
-          question: String(r.question).trim(), options: opts, answer: ans[0], acceptedAnswers: [...new Set(ans)], explanations: ex.map(String),
+          question: String(r.question).trim(), ...shape,
           reference: String(r.reference || ''), source: String(r.source || ''), explanationText: String(r.explanationText || ''), keywords: jsonish(r.keywords, []), highlights: jsonish(r.highlights, {}) });
       } catch (e) { errors.push(`${i + 2}번째 줄: ${e.message}`); }
     });
@@ -719,9 +740,11 @@ const Importer = {
   async read(file) { return this.fromBytes(file.name, new Uint8Array(await file.arrayBuffer())); },
   text(t) { t = String(t || '').trim(); if (!t) throw Error('붙여 넣은 내용이 없어요.'); return this.normalize(t[0] === '[' || t[0] === '{' ? this.json(t) : this.csv(t)); },
   template() {
-    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '정답', '해설', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
-    const ex = ['보험업법', '보험업법상 보험회사에 관한 설명으로 옳은 것은?', '첫 번째 보기', '두 번째 보기', '세 번째 보기', '네 번째 보기', '3', '정답이 ③인 이유를 적어 주세요', '2024', '47', '1', '보험업', '보험회사', '자본금', 'A001'];
-    const csv = [head, ex].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '해설', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
+    const ex = [['보험업법', '보험업법상 보험회사에 관한 설명으로 옳은 것은? (4지선다: 보기5는 비워 두기)', '첫 번째 보기', '두 번째 보기', '세 번째 보기', '네 번째 보기', '', '3', '정답이 ③인 이유를 적어 주세요', '2024', '47', '1', '보험업', '보험회사', '자본금', 'A001'],
+      ['보험업법', '5지선다 예시: 옳지 않은 것은?', '보기 1', '보기 2', '보기 3', '보기 4', '보기 5', '5', '', '2024', '47', '2', '보험업', '보험회사', '', 'A002'],
+      ['보험업법', '주관식 예시: 보험업법상 보험회사의 최저 자본금은? (보기 칸을 모두 비우면 주관식, 정답이 여러 개면 | 로 구분)', '', '', '', '', '', '300억원|300억', '', '2024', '47', '3', '보험업', '보험회사', '', 'A003']];
+    const csv = [head, ...ex].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     return '\uFEFF' + csv;  // BOM: 엑셀에서 한글이 깨지지 않게
   }
 };
@@ -801,7 +824,8 @@ const Free = {
   freshMode() { this.setIndex = 0; this.setRecords = {}; this.completedIds = new Set(); this.review = false; this.restoreAttempt(this.blankAttempt(this.setQuestions())); },
   orderFor(q) {
     const a = this.optionOrders[q.id];
-    return this.study === 'quiz' && Array.isArray(a) && a.length === 4 && new Set(a).size === 4 && a.every(i => i >= 0 && i < 4) ? a : [0, 1, 2, 3];
+    const n = q.options.length;
+    return this.study === 'quiz' && Array.isArray(a) && a.length === n && new Set(a).size === n && a.every(i => i >= 0 && i < n) ? a : QShape.ident(q);
   },
   sortPool(list, m) {
     list.sort(m === 'wrong' ? (a, b) => hist(b).wrong - hist(a).wrong || Number(hist(b).legacy) - Number(hist(a).legacy) || ordered(a, b) : ordered);
@@ -1375,7 +1399,7 @@ const UI = {
   go(view, p = {}) {
     if (view === 'question' && p.tab) this.qtab = p.tab;
     if (view !== this.view) { this.edit = false; this.sheet = null; }
-    this.view = view; this.p = p; this.pick = null; this.override = null;
+    this.view = view; this.p = p; this.pick = null; this.override = null; this.subjText = ''; this.subjSelf = null;
     if (view !== 'goalSettings') this.gdraft = null;
     this.render(true);
   },
@@ -1554,14 +1578,14 @@ const V = {
     if (runner === 'goal') {
       const s = Goal.session, t = Goal.task(); if (!s || !t) return null;
       const q = Store.byId.get(t.id), sel = s.answers[t.key], done = Object.prototype.hasOwnProperty.call(s.answers, t.key), reading = s.taskModes?.[t.key] === 'read' || sel === 'read';
-      return { runner, q, reading, sel: done ? sel : undefined, done, order: reading ? [0, 1, 2, 3] : s.orders[t.key] || [0, 1, 2, 3], pos: s.pos, total: s.tasks.length,
+      return { runner, q, reading, sel: done ? sel : undefined, done, order: reading ? QShape.ident(q) : s.orders[t.key] || QShape.ident(q), pos: s.pos, total: s.tasks.length,
         label: `DAY ${Goal.plan.days.indexOf(s.day) + 1} · ${s.kind === 'base' ? '기본학습 ' + t.round + '회독' : '망각곡선 복습'}`, override: UI.override, expanded: Free.expanded,
         states: s.tasks.map(x => { const a = s.answers[x.key]; return a === undefined ? '' : a === 'read' ? 'r' : isCorrect(Store.byId.get(x.id), a) ? 'c' : 'w'; }), goalRec: Goal.rec(t.id) };
     }
     if (runner === 'side') {
       const s = Side.s, q = Side.q(); if (!s || !q) return null;
       const reading = s.study === 'reading', sel = s.answers[q.id], done = reading ? s.reads.includes(q.id) : sel !== undefined;
-      return { runner, q, reading, sel, done, order: reading ? [0, 1, 2, 3] : s.orders[q.id] || [0, 1, 2, 3], pos: s.pos, total: s.ids.length, label: s.label || '바로 풀기', override: UI.override, expanded: Free.expanded,
+      return { runner, q, reading, sel, done, order: reading ? QShape.ident(q) : s.orders[q.id] || QShape.ident(q), pos: s.pos, total: s.ids.length, label: s.label || '바로 풀기', override: UI.override, expanded: Free.expanded,
         states: s.ids.map(id => reading ? (s.reads.includes(id) ? 'r' : '') : s.answers[id] === undefined ? '' : isCorrect(Store.byId.get(id), s.answers[id]) ? 'c' : 'w'), type: s.kind === 'type' ? s : null };
     }
     const f = Free, q = f.queue[f.pos]; if (!q) return null;
@@ -1570,13 +1594,20 @@ const V = {
       label: `${f.subject === ALL ? '전체' : f.subject} · ${f.review ? '현재 세트 오답 복습' : `세트 ${f.setIndex + 1} / ${f.setTotal()}`}`, override: f.override, expanded: f.expanded, review: f.review,
       states: f.queue.map(x => reading ? (f.readIds.has(x.id) ? 'r' : '') : f.answers[x.id] === undefined ? '' : isCorrect(x, f.answers[x.id]) ? 'c' : 'w') };
   },
+  // 주관식: 답 입력 → 정답과 같으면 자동 채점, 다르면 모범답안을 보고 스스로 채점
+  subjBox(q, reveal, selfGrade, label) {
+    if (reveal) return UI.subjText ? `<div class="card subj-mine"><span class="caption tert">내 답</span><p>${esc(UI.subjText)}</p></div>` : '';
+    if (selfGrade) return `<div class="card subj-mine"><span class="caption tert">내 답</span><p>${UI.subjText ? esc(UI.subjText) : '<span class="tert">(입력 안 함)</span>'}</p></div><div class="verdict">모범답안 · ${label}</div><p class="note" style="margin:8px 0 0">내 답이 맞았나요? 스스로 채점해 주세요.</p>`;
+    return `<textarea class="input subj-in" id="subj-in" rows="3" placeholder="답을 입력하세요 (비워 두고 '답 확인'을 누르면 정답을 보고 스스로 채점해요)" ${Rec.busy ? 'disabled' : ''}>${esc(UI.subjText || '')}</textarea>`;
+  },
   solve() {
     const x = this.ctx();
     if (!x) return UI.p.runner === 'goal' ? this.goalDone() : UI.p.runner === 'side' ? (Side.s?.kind === 'type' ? this.typeDone() : this.sideDone()) : this.result();
     const { q, reading, sel, order } = x, h = hist(q), gr = Goal.records[q.id] || {}, answered = !reading && sel !== undefined, reveal = reading || answered;
     const show = reveal && (x.override ?? x.expanded), changed = order.some((v, i) => v !== i), hl = q.highlights || {}, pick = UI.pick;
-    const label = accepted(q).map(n => MARKS[order.indexOf(n - 1)]).sort().join(', ');
-    const opts = order.map((i, j) => {
+    const subj = isSubj(q), label = subj ? q.answerTexts.map(esc).join(' / ') : accepted(q).map(n => MARKS[order.indexOf(n - 1)]).sort().join(', ');
+    const selfGrade = subj && !reveal && UI.subjSelf === q.id;
+    const opts = subj ? this.subjBox(q, reveal, selfGrade, label) : order.map((i, j) => {
       const ok = isCorrect(q, i + 1), mine = answered && sel === i + 1;
       const cls = reveal && ok ? 'correct' : mine ? 'wrong' : !reveal && pick === i + 1 ? 'sel' : '';
       return `<button class="opt ${cls}" data-act="pick" data-v="${i + 1}" ${reveal || Rec.busy ? 'disabled' : ''} aria-pressed="${pick === i + 1}"><span class="no">${j + 1}</span><span class="tx">${show ? mark(q.options[i], hl.options?.[i]) : esc(q.options[i])}</span>${reveal && ok ? '<span class="st">정답</span>' : mine ? '<span class="st">내 선택</span>' : ''}</button>`;
@@ -1589,12 +1620,14 @@ const V = {
       : sel === null ? `<div class="verdict no">미응답 오답 · 정답 ${label}</div>` : isCorrect(q, sel) ? `<div class="verdict ok">${ic('check')} 정답이에요 · ${label}</div>` : `<div class="verdict no">오답이에요 · 정답은 ${label}</div>`;
     const expl = show ? `<div class="legend"><span class="u-good">올바른 핵심</span><span class="u-bad">잘못된 핵심</span></div>
       ${(q.keywords || []).length ? `<div class="kw"><span class="caption tert">핵심 키워드</span><div class="chips">${q.keywords.map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</div></div>` : ''}
-      <details class="acc" open><summary>선지별 해설</summary><div class="in">${order.map((i, j) => `<div class="exrow ${isCorrect(q, i + 1) ? 'ans' : ''}"><b>${MARKS[j]}</b><div>${q.explanations[i] ? mark(q.explanations[i], hl.gpt) : '미등록'}</div></div>`).join('')}${q.reference ? `<p class="ref">${esc(q.reference)}</p>` : ''}</div></details>
-      <details class="acc" open><summary>교재 원문 해설 <span class="caption tert">PDF 전사</span></summary><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${q.explanationText ? mark(q.explanationText, hl.original) : 'PDF 원문 해설이 등록되지 않았어요.'}</div><p class="ref">${esc(q.source)} (인쇄 페이지)</p></div></details>` : '';
+      ${subj ? '' : `<details class="acc" open><summary>선지별 해설</summary><div class="in">${order.map((i, j) => `<div class="exrow ${isCorrect(q, i + 1) ? 'ans' : ''}"><b>${MARKS[j]}</b><div>${q.explanations[i] ? mark(q.explanations[i], hl.gpt) : '미등록'}</div></div>`).join('')}${q.reference ? `<p class="ref">${esc(q.reference)}</p>` : ''}</div></details>`}
+      <details class="acc" open><summary>${subj ? '해설' : '교재 원문 해설'} <span class="caption tert">PDF 전사</span></summary><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${q.explanationText ? mark(q.explanationText, hl.original) : 'PDF 원문 해설이 등록되지 않았어요.'}</div><p class="ref">${esc(q.source)} (인쇄 페이지)</p></div></details>` : '';
     const ty = x.type, segs = ty ? `<div class="row-b"><span class="caption brand-t">${esc(ty.label)}</span><span class="caption tert">${ty.typeIndex + 1} / ${ty.typeTotal} 유형</span></div><div class="segs">${Array.from({ length: ty.typeTotal }, (_, i) => `<i class="${i < ty.typeIndex ? 'done' : i === ty.typeIndex ? 'cur' : ''}">${i === ty.typeIndex ? `<b style="width:${pct(x.pos, x.total)}%"></b>` : ''}</i>`).join('')}</div>`
       : `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span>${x.runner === 'goal' ? '<button class="link" data-act="goal-pause">학습 중단 · 저장</button>' : ''}</div>${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;
     const last = x.pos === x.total - 1;
     const main = reveal ? `<button class="btn primary l" data-act="next" ${Rec.busy ? 'disabled' : ''}>${last ? '결과 보기' : '다음 문제'}</button>`
+      : selfGrade ? `<div style="display:flex;gap:8px"><button class="btn secondary l" style="flex:1" data-act="subj-self" data-v="0" ${Rec.busy ? 'disabled' : ''}>틀렸어요</button><button class="btn primary l" style="flex:1" data-act="subj-self" data-v="1" ${Rec.busy ? 'disabled' : ''}>맞았어요</button></div>`
+      : subj ? `<button class="btn primary l" data-act="subj-check" ${Rec.busy ? 'disabled' : ''}>답 확인</button>`
       : pick ? `<button class="btn primary l" data-act="check" ${Rec.busy ? 'disabled' : ''}>정답 확인</button>` : `<button class="btn secondary l" data-act="next" ${Rec.busy ? 'disabled' : ''}>모르겠어요 · 다음</button>`;
     return { focus: true, html: `<header class="topbar solvebar"><button class="icon-btn" data-act="solve-close" aria-label="닫기">${ic('close')}</button><h1 class="qcount">${x.pos + 1} <span class="tert">/ ${x.total}</span></h1>
         <button class="icon-btn ${h.bookmark ? 'on' : ''}" data-act="bookmark" aria-label="${h.bookmark ? '중요문제 해제' : '중요문제 등록'}" aria-pressed="${h.bookmark}">${ic('star', h.bookmark ? 'fill' : '')}</button><button class="icon-btn" data-act="grid" aria-label="문제 목록">${ic('grid')}</button></header>
@@ -1835,11 +1868,11 @@ function doAnswer(n) {
   if (ok) UI.pick = null;
 }
 function doNext() {
-  const r = solveRunner(); UI.pick = null; UI.override = null;
+  const r = solveRunner(); UI.pick = null; UI.override = null; UI.subjText = ''; UI.subjSelf = null;
   if (r === 'goal') Goal.next(); else if (r === 'side') Side.next(); else Free.next();
 }
 function doPrev() {
-  const r = solveRunner(); UI.pick = null; UI.override = null;
+  const r = solveRunner(); UI.pick = null; UI.override = null; UI.subjText = ''; UI.subjSelf = null;
   if (r === 'goal') { if (Goal.session.pos > 0) { Goal.session.pos--; Goal.persist(); } }
   else if (r === 'side') { if (Side.s.pos > 0) { Side.s.pos--; Free.persist(); } }
   else if (Free.pos > 0 && !Rec.busy && !Rec.pending) { Free.pos--; Free.override = null; Free.persist(); }
@@ -1889,6 +1922,12 @@ const ACT = {
   'return-set': () => { Free.returnSet(); UI.go('solve', { runner: 'free' }); },
   pick: v => { UI.pick = Number(v); },
   check: () => { if (UI.pick) doAnswer(UI.pick); },
+  'subj-check': () => {
+    const x = V.ctx(); if (!x || !isSubj(x.q)) return;
+    UI.subjText = (document.getElementById('subj-in')?.value || '').trim();
+    if (UI.subjText && QShape.match(x.q, UI.subjText)) doAnswer(1); else UI.subjSelf = x.q.id;
+  },
+  'subj-self': v => { UI.subjSelf = null; doAnswer(Number(v) === 1 ? 1 : 0); },
   next: () => doNext(),
   prev: () => doPrev(),
   'explain-toggle': () => { const x = V.ctx(); if (!x) return; const show = x.override ?? x.expanded; if (solveRunner() === 'free') { Free.override = !show; Free.persist(); } else UI.override = !show; },
@@ -1978,7 +2017,7 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (UI.view !== 'solve' || UI.sheet || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const x = V.ctx(); if (!x) return;
-  if (/^[1-4]$/.test(e.key) && !x.reading && !x.done) { UI.pick = x.order[Number(e.key) - 1] + 1; UI.render(); }
+  if (/^[1-5]$/.test(e.key) && Number(e.key) <= x.order.length && !isSubj(x.q) && !x.reading && !x.done) { UI.pick = x.order[Number(e.key) - 1] + 1; UI.render(); }
   else if (e.key === 'Enter') { e.preventDefault(); if (!x.reading && !x.done && UI.pick) doAnswer(UI.pick); else doNext(); }
   else if (e.key === 'ArrowLeft') doPrev();
   else if (e.key === 'ArrowRight' && (x.done || x.reading)) doNext();
@@ -2252,7 +2291,7 @@ CHANGE['imp-file'] = async el => {
   catch (e) { Object.assign(UI.imp, { busy: false, ok: null, errors: [], error: e.message }); }
   UI.render();
 };
-window.YG = { Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, LocalHist, SheetLink }; // 테스트·점검용
+window.YG = { Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */
 function boot(data) {

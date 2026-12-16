@@ -220,7 +220,11 @@ function flush() {
     }
     lastError = ''; status(navigator.onLine ? 'online' : 'offline');
   })().catch(e => { lastError = e.message; if (e.login) loginNeeded(); status(e.offline ? 'offline' : 'error'); throw e; })
-    .finally(() => { flushing = null; });
+    .finally(() => {
+      flushing = null;
+      // 보내는 도중(학습 위치 저장 등)에 새 기록이 쌓였으면 한 번 더 보냄
+      if (!lastError && navigator.onLine && backend().ready() && ls.get(K.queue, []).length) setTimeout(flushQuiet, 0);
+    });
   return flushing;
 }
 const flushQuiet = () => flush().catch(() => {});
