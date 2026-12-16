@@ -57,7 +57,7 @@ const CS = new Map();
 const fakeCaches = { async open(n) { if (!CS.has(n)) CS.set(n, new Map()); const mp = CS.get(n); return {
   async match(k) { k = String(k.url || k); return mp.has(k) ? { json: async () => JSON.parse(mp.get(k)) } : undefined; },
   async put(k, res) { mp.set(String(k.url || k), await res.text()); } }; } };
-class Loader extends ResourceLoader { fetch(url) { const u = new URL(url); if (u.hostname === 'localhost') { let b = fs.readFileSync(path.join(APP, u.pathname)); if (u.pathname === '/config.js') b = Buffer.from(String(b).replace("publicUrl: ''", `publicUrl: '${PUB}'`)); return Promise.resolve(b); } return null; } }
+class Loader extends ResourceLoader { fetch(url) { const u = new URL(url); if (u.hostname === 'localhost') { let b = fs.readFileSync(path.join(APP, u.pathname)); if (u.pathname === '/config.js') b = Buffer.from(String(b).replace(/publicUrl: '[^']*'/, `publicUrl: '${PUB}'`)); return Promise.resolve(b); } return null; } }
 const vc = new VirtualConsole(); const errs = [];
 vc.on('jsdomError', e => { if (!/navigation|scrollTo|Not implemented/.test(e.message)) errs.push(e.message + ' ' + String(e.detail && e.detail.stack || '').split('\n').slice(0,3).join(' / ')); }); vc.on('error', e => errs.push(String(e && e.stack || e)));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
