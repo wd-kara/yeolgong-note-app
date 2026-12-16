@@ -358,6 +358,10 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .sl-big{padding:16px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}.sl-tokens .chip{min-height:28px;font-size:12px}.sl-big .link{display:inline-flex;align-items:center;font-weight:600}
 .sl-small{display:flex;align-items:center;gap:4px;padding:12px 8px 12px 16px;margin-bottom:8px}.sl-small .grow{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}
 .q5-row{display:flex;gap:8px;align-items:center;margin-top:var(--space-12)}.q5-row .quick5{margin-top:0;flex:1}.row.locked{opacity:.55}
+.th-major{padding:0;margin-bottom:10px;overflow:hidden}.th-head{display:flex;gap:12px;align-items:center;width:100%;padding:14px 16px;text-align:left}.th-head .grow{display:flex;flex-direction:column;gap:2px}
+.th-mid{border-top:1px solid var(--color-border-default);padding:8px 16px 10px}.th-mid-t{font-weight:600;font-size:14px;margin:6px 0}
+.th-topic{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 0 10px 12px;border-left:2px solid var(--color-border-default)}.th-topic .grow{display:flex;flex-direction:column;gap:6px}.th-topic.read b{color:var(--color-text-tertiary)}.th-topic .chip{min-height:24px;font-size:12px}
+.th-card{padding:14px 16px;margin-bottom:10px}.th-fact{margin:8px 0 0;padding-left:12px;border-left:3px solid var(--color-brand-subtle);line-height:1.6}
 .step-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--color-brand-default);color:var(--color-on-brand);font-size:12px;margin-right:8px}
 .kind-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kind-grid .card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;text-align:left}.kind-grid .card.on{border-color:var(--color-brand-default);box-shadow:inset 0 0 0 1px var(--color-brand-default)}
 .plus-badge{display:inline-block;font-size:11px;font-weight:700;color:#7C5CD6;background:#F0EBFF;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
@@ -2522,7 +2526,8 @@ const SL = {
       ${SL.chips('sl-ex2')}
       ${list.length ? (tab === 'saved' ? list.map(big).join('') : list.map(c => c.star ? big(c) : small(c)).join('')) : `<p class="state">${tab === 'saved' ? '최근 학습에서 별표를 누르면 여기 고정돼요.' : '학습을 시작하면 여기 자동으로 쌓여요.'}</p>`}
       ${tab === 'saved' && recent.some(c => !c.star) ? `<section class="section"><h3>최근 학습에서 별표 누르면 여기 고정돼요</h3>${recent.filter(c => !c.star).slice(0, 3).map(small).join('')}</section>` : ''}
-      <button class="card sl-new" data-act="sl-add-open">${ic('plus')} 학습카드 추가</button>` };
+      <button class="card sl-new" data-act="sl-add-open">${ic('plus')} 학습카드 추가</button>
+      <button class="card type-mini section" data-act="go" data-v="theory"><span class="ico-box">${ic('book')}</span><span class="grow"><b>이론공부</b><span class="body-s muted">유형별로 해설·핵심 키워드를 모아 읽고 바로 문제 풀기</span></span>${ic('chev', 'tert')}</button>` };
   }
 };
 SHEETS.slMenu = () => {
@@ -2671,6 +2676,51 @@ const Onboard = {
   topBar() { return `<header class="topbar"><h1>시작하기</h1><button class="link" data-act="ob-skip">건너뛰기</button></header>`; }
 };
 
+/* 이론공부 (개념노트): 문제 DB의 유형 분류 · 핵심 키워드 · 선지별 해설 · 원문 해설을 유형별로 모아 읽어요.
+   나중에 교재 '이론' 탭 글이 생기면 Theory.custom(key)에서 그 글을 맨 위에 보여 주면 돼요. */
+const Theory = {
+  custom: () => '', // 교재 이론 탭 (다음 단계)
+  note(g) {
+    const kw = new Map(), facts = [], seen = new Set();
+    for (const q of g.qs) {
+      (q.keywords || []).forEach(k => kw.set(k, (kw.get(k) || 0) + 1));
+      (q.explanations || []).forEach((t, i) => { const k = String(t || '').trim(); if (k && !seen.has(k)) { seen.add(k); facts.push({ q, t: k, ok: isCorrect(q, i + 1) }); } });
+    }
+    return { kw: [...kw.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 20), facts };
+  }
+};
+// 이론공부 목록: 큰 챕터(대분류) › 소챕터(중분류) › 유형(세부유형, 키워드 칩) › 설명
+const TheoryRead = { KEY: 'yeolgong-theory-read', all() { return load(this.KEY, {}); }, mark(k) { const m = this.all(); m[k] = Date.now(); store(this.KEY, m); } };
+V.theory = function () {
+  const sub = Type.subject(), subs = CFG.subjects.filter(s => Store.all.some(q => q.subject === s)), read = TheoryRead.all(), open = UI.thOpen || (UI.thOpen = new Set());
+  const tree = new Map();
+  for (const g of Type.groups(sub, 'topic')) {
+    const p = g.key.split(' / '), mj = p.slice(0, 2).join(' / '), md = p.slice(0, 3).join(' / ');
+    if (!tree.has(mj)) tree.set(mj, new Map()); const m = tree.get(mj); if (!m.has(md)) m.set(md, []); m.get(md).push(g);
+  }
+  const prog = gs => { const n = gs.length, r = gs.filter(g => read[g.key]).length; return { n, r, p: pct(r, n) }; };
+  const html = [...tree].map(([mj, mids], i) => {
+    const all = [...mids.values()].flat(), pr = prog(all), on = open.has(mj);
+    return `<div class="card th-major"><button class="th-head" data-act="th-toggle" data-v="${esc(mj)}"><span class="num-badge ${pr.r === pr.n ? 'done' : ''}">${i + 1}</span><span class="grow"><b>${esc(leaf(mj))}</b><span class="caption tert">유형 ${pr.n} · 문제 ${all.reduce((a, g) => a + g.qs.length, 0)} · 읽음 ${pr.r}/${pr.n}</span>${SL.mini(pr.p)}</span>${ic(on ? 'up' : 'down', 'tert')}</button>
+      ${on ? [...mids].map(([md, gs]) => `<div class="th-mid"><p class="th-mid-t">${esc(leaf(md))} <span class="caption tert">${prog(gs).r}/${gs.length}</span></p>${gs.map(g => { const kw = Theory.note(g).kw.slice(0, 3); return `<button class="th-topic ${read[g.key] ? 'read' : ''}" data-act="theory-open" data-v="${esc(g.key)}"><span class="grow"><b>${read[g.key] ? '✓ ' : ''}${esc(g.label)}</b>${kw.length ? `<span class="chips">${kw.map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</span>` : ''}</span>${ic('chev', 'tert')}</button>`; }).join('')}</div>`).join('') : ''}</div>`;
+  }).join('');
+  return { html: `${this.top('이론공부', { back: 'sl-back', sync: false })}
+    <div class="chips scroll" style="margin-top:16px">${subs.map(s => `<button class="chip ${sub === s ? 'on' : ''}" data-act="type-subject" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <p class="note">큰 챕터 › 소챕터 › 유형 순서예요. 유형을 누르면 핵심 키워드와 해설을 모아 보여 주고, 바로 그 유형 문제를 풀 수 있어요.</p>
+    <section class="section">${html || '<p class="state">이 과목에 등록된 문제가 없어요</p>'}</section>` };
+};
+V.theoryGroup = function () {
+  const g = Type.groups(Type.subject(), 'topic').find(x => x.key === UI.p.key); if (!g) { UI.view = 'theory'; return V.theory.call(this); }
+  const n = Theory.note(g), hl = q => (q.highlights || {}).gpt; TheoryRead.mark(g.key);
+  return { html: `${this.top(esc(g.label), { back: 'theory-back', sync: false })}
+    <p class="caption tert" style="margin-top:8px">${esc(g.key.split(' / ').slice(1).join(' › '))}</p>
+    ${Theory.custom(g.key) ? `<section class="card section">${Theory.custom(g.key)}</section>` : ''}
+    ${n.kw.length ? `<section class="section"><h3>핵심 키워드</h3><div class="chips">${n.kw.map(k => `<span class="chip info">${esc(k)}</span>`).join('')}</div></section>` : ''}
+    <section class="section"><h3>개념 정리 <span class="caption tert">문제 ${g.qs.length}개의 해설</span></h3>
+      ${g.qs.map(q => { const fs = n.facts.filter(f => f.q === q); if (!fs.length && !q.explanationText) return ''; return `<div class="card th-card"><p class="caption tert">${q.year} 제${q.exam}회 ${q.number}번 · ${esc(q.question).slice(0, 60)}</p>${fs.map(f => `<p class="th-fact">${mark(f.t, hl(q))}</p>`).join('')}${q.explanationText ? `<details class="optx"><summary>원문 해설</summary><div>${mark(q.explanationText, (q.highlights || {}).original)}</div></details>` : ''}</div>`; }).join('')}</section>`,
+    cta: `<button class="btn primary l" data-act="theory-solve" data-v="${esc(g.key)}">${ic('play')} 이 유형 문제 풀기 (${g.qs.length})</button>` };
+};
+Object.assign(TAB_OF, { theory: 'question', theoryGroup: 'question' });
 // 첫 실행 시험 고르기: 열공노트 교재(교재정보 '시험' 칸)가 있는 시험 + 예시 + 내 시험
 const ObExam = {
   EXAMPLES: ['공인중개사', '정보처리기사 필기', '컴퓨터활용능력 1급', '한국사능력검정시험', '토익', '사회복지사 1급', '전기기사 필기', '9급 공무원'],
@@ -2748,6 +2798,10 @@ Object.assign(ACT, {
     };
     if (!Rec.submit({ action: 'reset', subject: '*' }, wipe)) wipe();
   }),
+  'theory-open': v => UI.go('theoryGroup', { key: v }),
+  'th-toggle': v => { const o = UI.thOpen || (UI.thOpen = new Set()); o.has(v) ? o.delete(v) : o.add(v); },
+  'theory-back': () => UI.go('theory'),
+  'theory-solve': v => { const g = Type.groups(Type.subject(), 'topic').find(x => x.key === v); if (g) Side.begin({ kind: 'quick', ids: g.qs.map(q => q.id), label: '유형 · ' + g.label }); },
   'ob-exam-name': v => { const o = Onboard.pick(); o.name = v; o.custom = false; o.off = []; o.error = ''; },
   'ob-exam-custom': () => { const v = ($('ob-name')?.value || '').trim(); if (!v) { UI.toast('시험 이름을 적어 주세요'); return; } const o = Onboard.pick(); o.name = v; o.custom = true; o.off = []; },
   'ob-book': v => toggleIn(Onboard.pick().off, v),
@@ -2757,7 +2811,7 @@ Object.assign(ACT, {
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go'); NO_RENDER.add('theory-open'); NO_RENDER.add('theory-back'); NO_RENDER.add('theory-solve');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 
