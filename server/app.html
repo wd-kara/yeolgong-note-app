@@ -357,6 +357,7 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .th-mid{border-top:1px solid var(--color-border-default);padding:8px 16px 10px}.th-mid-t{font-weight:600;font-size:14px;margin:6px 0}
 .th-topic{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 0 10px 12px;border-left:2px solid var(--color-border-default)}.th-topic .grow{display:flex;flex-direction:column;gap:6px}.th-topic.read b{color:var(--color-text-tertiary)}.th-topic .chip{min-height:24px;font-size:12px}
 .th-card{padding:14px 16px;margin-bottom:10px}.th-fact{margin:8px 0 0;padding-left:12px;border-left:3px solid var(--color-brand-subtle);line-height:1.6}
+.chips.scroll>.chip{flex:none}
 .step-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--color-brand-default);color:var(--color-on-brand);font-size:12px;margin-right:8px}
 .kind-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kind-grid .card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;text-align:left}.kind-grid .card.on{border-color:var(--color-brand-default);box-shadow:inset 0 0 0 1px var(--color-brand-default)}
 .plus-badge{display:inline-block;font-size:11px;font-weight:700;color:#7C5CD6;background:#F0EBFF;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
@@ -2646,9 +2647,11 @@ const Onboard = {
     if (s === 0) {
       const o = this.pick(), books = Catalog.list ? ObExam.books(o.name) : [];
       body = `<h2 class="title-l">어떤 시험을 준비하나요?</h2><p class="body-s muted">열공노트 교재가 있는 시험을 고르면 교재가 바로 추가돼요. 나중에 바꾸거나 더 추가할 수 있어요.</p>
-        <div class="section">${ObExam.list().map(x => `<button class="pick-row ${o.name === x.name ? 'on' : ''}" data-act="ob-exam-name" data-v="${esc(x.name)}"><span class="radio"></span><span class="grow"><b>${esc(x.name)}</b><span class="caption tert">${x.books ? `열공노트 교재 ${x.books}권` : x.mine ? '내 시험' : '예시 · 교재는 직접 추가'}</span></span>${x.books ? '<span class="src src-ygn">교재 있음</span>' : ''}</button>`).join('')}
+        <div class="section"><input class="input" id="ob-q" type="search" placeholder="시험 이름으로 찾기 · 없으면 그대로 추가" value="${esc(o.q || '')}" autocomplete="off"></div>
+        <div class="chips scroll" style="margin-top:10px">${['전체', ...Object.keys(ObExam.CATS)].map(c => `<button class="chip ${(o.cat || '전체') === c ? 'on dark' : ''}" data-act="ob-cat" data-v="${c}">${c}</button>`).join('')}</div>
+        ${o.name ? `<p class="body-s brand-t" style="margin-top:10px">선택: <b>${esc(o.name)}</b></p>` : ''}
         ${Catalog.loading ? '<p class="note">열공노트 교재 목록을 불러오는 중…</p>' : ''}
-        <div class="jump" style="margin-top:8px"><input class="input" id="ob-name" placeholder="직접 입력 (예: 사회복지사 1급)" value="${o.custom ? esc(o.name) : ''}"><button class="btn secondary" data-act="ob-exam-custom">선택</button></div></div>
+        <div class="section" id="ob-list">${ObExam.rows(o)}</div>
         ${books.length ? `<section class="section"><h3>함께 추가할 교재</h3>${books.map(b => `<button class="pick-row ${o.off.includes(b.id) ? '' : 'on'}" data-act="ob-book" data-v="${esc(b.id)}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${Number(b.count || 0).toLocaleString()}${b.desc ? ' · ' + esc(b.desc.slice(0, 40)) : ''}</span></span></button>`).join('')}</section>` : ''}
         ${o.name ? `<div class="group section"><label class="row"><span>시험일 (선택)</span><input type="date" id="ob-date" value="${esc(o.date || '')}"></label></div>` : ''}
         ${o.error ? `<p class="body-s bad-t">${esc(o.error)}</p>` : ''}`;
@@ -2716,15 +2719,25 @@ V.theoryGroup = function () {
 Object.assign(TAB_OF, { theory: 'question', theoryGroup: 'question' });
 // 첫 실행 시험 고르기: 열공노트 교재(교재정보 '시험' 칸)가 있는 시험 + 예시 + 내 시험
 const ObExam = {
-  EXAMPLES: ['공인중개사', '정보처리기사 필기', '컴퓨터활용능력 1급', '한국사능력검정시험', '토익', '사회복지사 1급', '전기기사 필기', '9급 공무원'],
+  // 시험 분류 · 목록 (첫 화면 '어떤 시험?'의 예시. 열공노트 교재가 있는 시험은 맨 위에 '교재 있음'으로)
+  CATS: {"자격증": ["정보처리기사 필기", "정보처리기사 실기", "정보처리산업기사", "정보처리기능사", "정보보안기사", "빅데이터분석기사", "컴퓨터활용능력 1급", "컴퓨터활용능력 2급", "워드프로세서", "ITQ", "전기기사 필기", "전기산업기사", "전기기능사", "소방설비기사 (전기)", "소방설비기사 (기계)", "산업안전기사", "건설안전기사", "위험물산업기사", "위험물기능사", "가스기사", "대기환경기사", "수질환경기사", "건축기사", "토목기사", "기계설계기사", "일반기계기사", "지게차운전기능사", "굴착기운전기능사", "한식조리기능사", "양식조리기능사", "제과기능사", "제빵기능사", "미용사 (일반)", "미용사 (네일)", "미용사 (피부)", "바리스타 2급", "직업상담사 2급", "사회조사분석사 2급", "전산회계 1급", "전산회계 2급", "전산세무 2급", "FAT 1급", "TAT 2급", "재경관리사", "회계관리 1급", "유통관리사 2급", "물류관리사", "무역영어 1급", "국제무역사", "텔레마케팅관리사", "청소년상담사 3급", "임상심리사 2급", "정신건강임상심리사", "한국어교원 3급", "손해평가사", "손해사정사 1차", "손해사정사 2차", "보험계리사", "펀드투자권유대행인", "증권투자권유대행인", "투자자산운용사", "AFPK", "신용분석사", "은행텔러", "e-test"], "국가시험": ["공인중개사 1차", "공인중개사 2차", "주택관리사보 1차", "주택관리사보 2차", "감정평가사 1차", "감정평가사 2차", "세무사 1차", "세무사 2차", "공인회계사 1차", "공인회계사 2차", "관세사 1차", "법무사 1차", "공인노무사 1차", "공인노무사 2차", "변리사 1차", "행정사 1차", "경비지도사", "사회복지사 1급", "간호사 국가고시", "간호조무사", "요양보호사", "의사 국가고시", "약사 국가고시", "물리치료사", "작업치료사", "임상병리사", "방사선사", "치과위생사", "응급구조사 1급", "영양사", "위생사", "보건교육사", "변호사시험", "운전면허 학과시험", "한국사능력검정시험 심화", "한국사능력검정시험 기본", "청소년지도사 2급", "평생교육사", "보육교사", "산업위생관리기사", "검정고시 (고졸)", "검정고시 (중졸)", "검정고시 (초졸)"], "수능": ["수능 국어", "수능 수학", "수능 영어", "수능 한국사", "수능 사회탐구", "수능 과학탐구", "수능 생활과 윤리", "수능 사회·문화", "수능 한국지리", "수능 생명과학 Ⅰ", "수능 지구과학 Ⅰ", "수능 화학 Ⅰ", "수능 물리학 Ⅰ", "수능 제2외국어", "내신 (고1)", "내신 (고2)", "내신 (고3)", "모의고사"], "공무원": ["9급 국가직 공무원", "9급 지방직 공무원", "7급 국가직 공무원", "7급 지방직 공무원", "경찰공무원 (순경)", "경찰간부후보생", "소방공무원", "해양경찰", "교정직 공무원", "세무직 공무원", "관세직 공무원", "검찰직 공무원", "출입국관리직", "우정 9급 (계리)", "군무원 9급", "군무원 7급", "교원임용시험 (초등)", "교원임용시험 (중등)", "법원직 9급", "등기직", "사회복지직 9급", "간호직 공무원", "보건직 공무원", "기술직 공무원 (전기)", "기술직 공무원 (토목)", "NCS 공기업", "5급 공채 (PSAT)", "민간경력자 PSAT"], "어학": ["토익 (TOEIC)", "토익 스피킹", "오픽 (OPIc)", "텝스 (TEPS)", "토플 (TOEFL)", "아이엘츠 (IELTS)", "영어 단어", "영어 문법", "JLPT N1", "JLPT N2", "JLPT N3", "JPT", "HSK 4급", "HSK 5급", "HSK 6급", "TSC", "DELF", "DELE", "TOPIK", "한자능력검정 2급", "한자능력검정 3급"], "기타": ["직무적성검사 (GSAT)", "인적성검사", "상식 · 시사", "독서 · 교양", "자격 없는 개인 공부"]},
   examsOf: b => String(b.exam || '').split(/[,，、]/).map(x => x.trim()).filter(Boolean),
   books(name) { return (Catalog.list || []).filter(b => this.examsOf(b).includes(name)); },
-  list() {
+  catOf(name, b) { if (b && b.category) return b.category; for (const [c, l] of Object.entries(this.CATS)) if (l.includes(name)) return c; return '기타'; },
+  list(cat = '전체', q = '') {
     const m = new Map();
-    for (const b of Catalog.list || []) for (const n of this.examsOf(b)) m.set(n, { name: n, books: (m.get(n)?.books || 0) + 1 });
-    for (const e of Shelf.data.exams) if (e.name && !m.has(e.name)) m.set(e.name, { name: e.name, mine: true });
-    for (const n of this.EXAMPLES) if (!m.has(n)) m.set(n, { name: n });
-    return [...m.values()].sort((a, b) => (b.books || 0) - (a.books || 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0));
+    for (const b of Catalog.list || []) for (const n of this.examsOf(b)) m.set(n, { name: n, cat: this.catOf(n, b), books: (m.get(n)?.books || 0) + 1 });
+    for (const e of Shelf.data.exams) if (e.name && !m.has(e.name)) m.set(e.name, { name: e.name, cat: this.catOf(e.name), mine: true });
+    for (const [c, l] of Object.entries(this.CATS)) for (const n of l) if (!m.has(n)) m.set(n, { name: n, cat: c });
+    q = q.trim().replace(/\s+/g, '').toLowerCase();
+    return [...m.values()].filter(x => (q || cat === '전체' || x.cat === cat) && (!q || x.name.replace(/\s+/g, '').toLowerCase().includes(q)))
+      .sort((a, b) => (b.books || 0) - (a.books || 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0));
+  },
+  rows(o) {
+    const l = this.list(o.cat || '전체', o.q || ''), max = o.q ? 80 : 40;
+    return l.slice(0, max).map(x => `<button class="pick-row ${o.name === x.name ? 'on' : ''}" data-act="ob-exam-name" data-v="${esc(x.name)}"><span class="radio"></span><span class="grow"><b>${esc(x.name)}</b><span class="caption tert">${x.cat}${x.books ? ` · 열공노트 교재 ${x.books}권` : x.mine ? ' · 내 시험' : ''}</span></span>${x.books ? '<span class="src src-ygn">교재 있음</span>' : ''}</button>`).join('')
+      + (l.length > max ? `<p class="note">${l.length - max}개 더 있어요. 검색해 보세요.</p>` : '')
+      + (!l.length ? `<p class="note">찾는 시험이 없으면 '${esc(o.q || '')}'(으)로 직접 추가할 수 있어요.</p>${o.q ? `<button class="pick-row add" data-act="ob-exam-custom">${ic('plus')} '${esc(o.q)}' 시험 추가</button>` : ''}` : '');
   },
   async go() {
     const o = Onboard.pick(); if (!o.name) return;
@@ -2743,6 +2756,7 @@ const ObExam = {
     o.busy = ''; Onboard.step = 1; Shelf.commit(add.length ? `교재 ${add.length}권을 추가했어요` : '');
   }
 };
+document.addEventListener('input', e => { if (e.target.id !== 'ob-q') return; const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); });
 const homeV47 = V.home;
 V.home = function () {
   if (Store.ready && Onboard.needed()) { if (!Catalog.list && !Catalog.loading && !Catalog.error) Catalog.fetch().then(() => UI.render()); return Onboard.view(); }
@@ -2796,7 +2810,8 @@ Object.assign(ACT, {
   'theory-back': () => UI.go('theory'),
   'theory-solve': v => { const g = Type.groups(Type.subject(), 'topic').find(x => x.key === v); if (g) Side.begin({ kind: 'quick', ids: g.qs.map(q => q.id), label: '유형 · ' + g.label }); },
   'ob-exam-name': v => { const o = Onboard.pick(); o.name = v; o.custom = false; o.off = []; o.error = ''; },
-  'ob-exam-custom': () => { const v = ($('ob-name')?.value || '').trim(); if (!v) { UI.toast('시험 이름을 적어 주세요'); return; } const o = Onboard.pick(); o.name = v; o.custom = true; o.off = []; },
+  'ob-cat': v => { Onboard.pick().cat = v; },
+  'ob-exam-custom': () => { const v = ($('ob-q')?.value || '').trim(); if (!v) { UI.toast('시험 이름을 적어 주세요'); return; } const o = Onboard.pick(); o.name = v; o.custom = true; o.off = []; },
   'ob-book': v => toggleIn(Onboard.pick().off, v),
   'ob-exam-go': () => { ObExam.go(); },
   'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },

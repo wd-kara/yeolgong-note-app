@@ -95,7 +95,7 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   check('onboard shown', /어떤 시험을 준비하나요/.test(txt()), txt().slice(0, 80));
   check('fresh: no default exam/books', Y.Shelf.data.books.length === 0 && Y.Shelf.exam().name === '');
   Y.Catalog.list = [{ id: 'ygn-bank', builtin: true, title: '기출 샘플', exam: '샘플 시험', count: 10 }, { id: 'x', title: '다른 교재', exam: '다른 시험' }]; Y.UI.render();
-  check('exam list from catalog + examples', /샘플 시험/.test(txt()) && /공인중개사/.test(txt()) && /교재 있음/.test(txt()));
+  check('exam list from catalog + examples', /샘플 시험/.test(txt()) && /정보처리기사/.test(txt()) && /교재 있음/.test(txt()));
   click(w, '[data-act="ob-exam-name"][data-v="샘플 시험"]'); check('books shown checked', /함께 추가할 교재/.test(txt()) && /기출 샘플/.test(txt()));
   click(w, '[data-act="ob-exam-go"]'); await sleep(200);
   check('step2 books', /공부할 교재를 받아요/.test(txt()) && Y.Shelf.exam().name === '샘플 시험' && Y.Store.all.length > 0, Y.Shelf.exam().name + ' ' + Y.Store.all.length);
