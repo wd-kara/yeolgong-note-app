@@ -1578,6 +1578,7 @@ const V = {
     // 학습카드 설정 화면 (학습카드 추가 → 자율·유형별·목표). 위 탭으로 학습 방식을 바꿀 수 있어요
     const seg = `<div class="seg" role="tablist">${[['free', '자율학습'], ['type', '이론학습'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const r = tab === 'goal' ? this.goalPanel() : tab === 'type' ? this.theoryPanel() : this.freePanel();
+    if (UI.slAdd && tab !== 'goal') r.cta = `<button class="btn secondary l" data-act="sl-save" data-v="${tab}">학습카드 저장</button>${tab === 'free' ? `<button class="btn primary l" data-act="sl-save-start" style="flex:2">저장하고 시작</button>` : ''}`;
     return { html: `${this.top(UI.slAdd ? '학습카드 추가' : '학습 설정', { back: 'sl-back' })}${seg}${r.html}`, cta: r.cta };
   },
   freePanel() {
@@ -2295,7 +2296,7 @@ for (const k of ['home', 'question', 'wrong', 'stats']) { const orig = V[k]; V[k
 const origHome = V.home;
 V.home = function () {
   const r = origHome.call(this); if (!Store.all.length) return r;
-  r.html = r.html.replace(`<p class="body-s muted">손해사정사 1차</p>`, `<button class="exam-switch" data-act="sheet-open" data-v="exam">${esc(Shelf.exam().name)}${ic('down')}</button>`)
+  r.html = r.html.replace(`<p class="body-s muted">손해사정사 1차</p>`, `<p class="body-s muted">${esc(Shelf.exam().name)}</p>`)
     .replace('<section class="section"><h3>빠른 시작</h3>', SV.homeBooks() + '<section class="section"><h3>빠른 시작</h3>');
   return r;
 };
@@ -2473,7 +2474,9 @@ const SL = {
       }
       const list = this.list(eid);
       if (side && !list.some(c => c.id === sideId)) list.unshift({ id: sideId, kind: 'side', title: side.label, at: Date.now(), snap: side });
-      for (const c of list) { if (c.kind !== 'side' && c.snap === undefined) continue; const s = c.id === sideId ? side : c.snap; if (!s?.ids) continue;
+      for (const c of list) {
+        if (c.kind === 'freecfg' || c.kind === 'theory') { out.push({ ex: eid, id: c.id, kind: c.kind, icon: c.kind === 'theory' ? 'book' : 'filter', auto: c.title, sub: c.kind === 'theory' ? '유형별 이론 → 관련 문제' : `${c.cfg.study === 'reading' ? '회독' : '문제풀이'} · 저장한 조건`, p: 0, star: !!c.star, rename: c.rename, at: c.at || 0, act: 'sl-go', own: true }); continue; }
+        if (c.kind !== 'side' && c.snap === undefined) continue; const s = c.id === sideId ? side : c.snap; if (!s?.ids) continue;
         out.push({ ex: eid, id: c.id, kind: 'side', icon: s.kind === 'type' ? 'layers' : s.kind === 'list' ? 'book' : 'note', auto: c.title, sub: `${Math.min(s.pos + 1, s.ids.length)} / ${s.ids.length}문제 · ${s.study === 'reading' ? '회독' : '문제풀이'}`, p: pct(s.pos, s.ids.length), star: !!c.star, rename: c.rename, at: c.at || 0, act: 'sl-go', own: true }); }
     }
     out.forEach(c => { c.title = c.rename || c.auto; if (!c.v) c.v = c.ex + '|' + c.id; });
@@ -2487,10 +2490,20 @@ const SL = {
     if (ex !== Shelf.data.current) { Shelf.data.current = ex; Shelf.commit(); }
     const c = this.cards(ex).find(x => x.id === id); if (!c) { UI.render(); return; }
     if (c.kind === 'free') return ACT['continue-free']();
+    if (c.kind === 'freecfg') { const g = this.list(ex).find(x => x.id === id).cfg, same = Free.subject === g.subject && Free.mode === g.mode && Free.study === g.study && JSON.stringify(Free.applied) === JSON.stringify(g.applied);
+      if (!same) { Free.subject = g.subject; Free.applied = JSON.parse(JSON.stringify(g.applied)); Free.study = g.study; Free.start(g.mode); } this.upsert({ id, at: Date.now() }, ex); return ACT['continue-free'](); }
+    if (c.kind === 'theory') { const g = this.list(ex).find(x => x.id === id); if (g.cfg?.subject && Free.subject !== g.cfg.subject) Free.setSubject(g.cfg.subject); this.upsert({ id, at: Date.now() }, ex); UI.slAdd = false; return ACT.qtab('type'); }
     if (c.kind === 'goal') return Goal.session && !Goal.session.paused ? ACT['resume-goal']() : ACT.qtab('goal');
     const cur = Free.v4.side, card = this.list(ex).find(x => x.id === id);
     if (!(cur && this.sideId(cur) === id) && card) { this.keepSide(); Free.v4.side = JSON.parse(JSON.stringify(card.snap)); Free.persist(); }
     UI.go('solve', { runner: 'side' });
+  },
+  // 학습카드 추가 화면에서 '학습카드 저장': 지금 고른 조건을 카드로 (같은 조건은 한 장)
+  saveCfg(kind) {
+    const f = Free, title = kind === 'theory' ? `이론학습 · ${f.subject === ALL ? '전체 과목' : f.subject}` : this.freeName();
+    const id = (kind === 'theory' ? 'theory:' : 'freecfg:') + title;
+    this.upsert({ id, kind: kind === 'theory' ? 'theory' : 'freecfg', title, star: true, at: Date.now(), cfg: { subject: f.subject, mode: f.mode, study: f.study, applied: JSON.parse(JSON.stringify(f.applied)) } });
+    UI.slAdd = false; UI.qtab = 'mine'; UI.slTab = 'saved'; UI.go('question'); UI.toast('학습카드를 저장했어요');
   },
   setMeta(v, patch) { const [ex, id] = v.split('|'), list = this.list(ex), c = list.find(x => x.id === id); if (c) Object.assign(c, patch); else list.push({ id, kind: id, ...patch }); this.save(list, ex); },
   remove(v) { const [ex, id] = v.split('|'); if (id === 'free' || id === 'goal') { this.setMeta(v, { star: false, hidden: true }); return; } this.save(this.list(ex).filter(x => x.id !== id), ex); },
@@ -2507,7 +2520,7 @@ const SL = {
   },
   mini: p => `<span class="sl-bar"><i style="width:${p}%"></i></span>`,
   home() {
-    const all = this.cards(this.filter()).filter(c => !this.meta(c.id, c.ex).hidden), last = all[0];
+    const all = this.cards('all').filter(c => !this.meta(c.id, c.ex).hidden), last = all[0];
     const shown = [...all.filter(c => c.star), ...all.filter(c => !c.star)].slice(0, 4);
     return { chips: this.chips('sl-ex'), cont: this.contCard(last),
       list: `<section class="section"><h3>내 학습카드 <button class="link" data-act="tab" data-v="question">관리 ${ic('chev')}</button></h3>${shown.map(c => this.homeCard(c)).join('')}<button class="card sl-new" data-act="sl-add-open">${ic('plus')} 새 학습카드 추가</button></section>` };
@@ -2780,12 +2793,14 @@ V.home = function () {
   const r = homeV47.call(this); if (!Store.all.length) return r;
   // 학습카드 홈: 시험 칩(필터) → 이어서 학습(필터 안 마지막 학습) → 오늘 · 리포트 → 내 학습카드
   const h = SL.home(), a = r.html.indexOf('<section class="card continue">'), b = r.html.indexOf('</section>', a) + 10;
-  r.html = r.html.slice(0, a) + h.chips + h.cont + Today.card() + DayLog.tiles() + h.list + r.html.slice(b);
+  r.html = r.html.slice(0, a) + h.cont + Today.card() + DayLog.tiles() + h.list + r.html.slice(b);
   return r;
 };
 Object.assign(ACT, {
   quick5: () => { UI.sheet = null; Quick5.start(); },
   'sl-go': v => SL.go(v),
+  'sl-save': v => SL.saveCfg(v === 'type' ? 'theory' : 'free'),
+  'sl-save-start': () => { SL.saveCfg('free'); const c = SL.list().find(x => x.id === 'freecfg:' + SL.freeName()); if (c) SL.go(Shelf.data.current + '|' + c.id); },
   'q5-card': v => { const st = Quick5.settings(); toggleIn(st.cards, v); store(Quick5.SET_KEY, st); },
   'sl-add-open': () => { UI.addDraft = null; UI.go('slAddPage'); },
   'add-ex': v => { UI.addDraft = { ...UI.addDraft, ex: v, sub: ALL, books: null }; },
@@ -2843,7 +2858,7 @@ Object.assign(ACT, {
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go'); NO_RENDER.add('theory-open'); NO_RENDER.add('theory-back'); NO_RENDER.add('theory-solve'); NO_RENDER.add('type-quick');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-save'); NO_RENDER.add('sl-save-start'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go'); NO_RENDER.add('theory-open'); NO_RENDER.add('theory-back'); NO_RENDER.add('theory-solve'); NO_RENDER.add('type-quick');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 

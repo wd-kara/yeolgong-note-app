@@ -142,7 +142,7 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   click(w, '[data-act="solve-close"]'); if (Y.UI.sheet) click(w, '[data-act="sheet-ok"]'); await sleep(20);
   const five = Y.SL.cards().find(c => c.title === '5분 학습'); Y.SL.go(five.v); await sleep(20);
   check('resume saved 5분 at its pos', Y.UI.view === 'solve' && Y.Free.v4.side.label === '5분 학습' && Y.Free.v4.side.pos === 1, Y.Free.v4.side.pos);
-  Y.UI.go('home'); check('home cards + chips', w.document.querySelectorAll('.sl-card').length >= 2 && !!w.document.querySelector('.ex-chips') && /이어서 학습 · 마지막 학습/.test(txt()));
+  Y.UI.go('home'); check('home cards + chips', w.document.querySelectorAll('.sl-card').length >= 2 && /이어서 학습 · 마지막 학습/.test(txt()));
   check('continue = last (5분)', /5분 학습/.test(w.document.querySelector('.continue').textContent));
   Y.SL.setMeta(five.v, { rename: '출근길 복습' }); Y.UI.render(); check('rename', /출근길 복습/.test(txt()));
 
