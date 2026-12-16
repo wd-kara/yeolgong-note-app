@@ -1,4 +1,6 @@
-// 열공노트 문제은행 | Release V4.6.0 (V4.5.0 + 보기 2~5개 객관식 · 주관식)
+// 열공노트 문제은행 | Release V4.7.0 (V4.6.0 + 드라이브 '열공노트 교재' 폴더로 교재 배포 · 표지)
+// V4.7.0: 드라이브 폴더에 교재 시트(+표지 이미지)를 넣으면 앱 '열공노트 교재 받기'에 자동으로 나와요. 설명은 아래 'V4.7.0 교재 폴더' 참고.
+//         처음 한 번 편집기에서 setupBooksFolder 실행(폴더 만들기 + 드라이브 권한 승인) 후 새 버전으로 배포하세요.
 // V4.6.0: Questions 시트에 option5·explanation5 열을 추가하면 5지선다를 쓸 수 있어요(열이 없어도 기존 4지선다는 그대로).
 //         option1~5를 모두 비우면 주관식: answer 칸에 정답 글자를 적고, 정답이 여러 개면 | 로 구분해요.
 // 기존 Code.gs 교체용. BANK_SPREADSHEET_ID, Questions, StudyHistoryV3 유지.
@@ -908,29 +910,21 @@ function getGoalSyncV4(){return JSON.stringify(getGoalSync());}
 // 기존 함수(getStudyData·recordStudy·saveStudyPlan·getGoalSync·saveGoalSync)는 그대로 재사용합니다.
 // 웹앱 배포의 액세스 권한이 '모든 사용자'여야 앱에서 연결됩니다.
 // ═══ V4.4.0 책장 · 교재 API ═══════════════════════════════════════════════
-// 열공노트 제공 교재: 문제 DB 시트의 '교재목록' 탭에 한 줄씩 등록합니다 (처음 부를 때 탭이 자동으로 생겨요).
+// (V4.7.0부터는 아래 '교재 폴더' 방식을 쓰세요. 이 탭 방식은 예전 교재를 위해 남겨 둡니다.)
+// 열공노트 제공 교재: 문제 DB 시트의 '교재목록' 탭에 한 줄씩 등록합니다.
 //   id     : 교재 고유 이름(영문·숫자·-_, 바꾸면 다른 교재로 봐요)   제목 · 설명 : 앱에 보이는 글
 //   시트   : 같은 DB 파일의 탭 이름, 또는 다른 구글 시트 주소(특정 탭이면 그 탭을 연 주소)
 //   공개   : N이면 앱 목록에서 숨김
-// 교재 탭 양식 = 앱의 '교재 양식'(과목·문제·보기1~4·정답·해설·연도·회차·번호·대분류·중분류·유형, 영문 열 이름도 가능).
+// 교재 탭 양식 = 앱의 '교재 양식'(과목·문제·보기1~5·정답·해설·해설1~5(선지별)·연도·회차·번호·대분류·중분류·유형, 영문 열 이름도 가능).
 // 교재 탭을 고치면 앱에서 '업데이트' 버튼이 뜹니다 (내용으로 버전을 계산).
 // 기본 교재(Questions 시트)는 지금처럼 getStudyData로 내려가고 기록도 StudyHistoryV3에 쌓입니다.
 // 다른 교재의 학습 기록은 앱 기기에 저장됩니다 (구글 로그인 단계에서 사용자 드라이브로 옮길 예정).
 const CATALOG_SHEET_ = '교재목록';
-const CATALOG_HEADERS_ = ['id', '제목', '설명', '시트', '공개'];
 const BUILTIN_BOOK_ = { id: 'ygn-bank', builtin: true, title: '손해사정사 1차 기출문제집', desc: '기출 문제 · 해설 · 유형 분류' };
-function catalogSheet_(ss) {
-  let sh = ss.getSheetByName(CATALOG_SHEET_);
-  if (!sh) {
-    sh = ss.insertSheet(CATALOG_SHEET_);
-    sh.getRange(1, 1, 1, CATALOG_HEADERS_.length).setValues([CATALOG_HEADERS_]).setFontWeight('bold').setBackground('#173f36').setFontColor('white');
-    sh.setFrozenRows(1); sh.setColumnWidths(1, 5, 160); sh.setColumnWidth(4, 360);
-    sh.getRange(1, 7).setValue('← 교재 한 줄씩 등록 · 시트 = 이 파일의 탭 이름 또는 다른 시트 주소 · 공개 = N이면 숨김');
-  }
-  return sh;
-}
+// 옛 방식(V4.4.0): '교재목록' 탭이 있으면 그 줄도 계속 읽습니다. 탭이 없으면 만들지 않아요.
 function catalogRows_() {
-  const sh = catalogSheet_(database_()), v = sh.getDataRange().getDisplayValues();
+  const sh = database_().getSheetByName(CATALOG_SHEET_); if (!sh) return [];
+  const v = sh.getDataRange().getDisplayValues();
   const h = v[0].map(x => String(x).trim()), ix = k => h.indexOf(k);
   return v.slice(1).map(r => ({ id: String(r[ix('id')] || '').trim(), title: String(r[ix('제목')] || '').trim(), desc: String(r[ix('설명')] || '').trim(), sheet: String(r[ix('시트')] || '').trim(), open: String(r[ix('공개')] || '').trim().toUpperCase() !== 'N' }))
     .filter(b => /^[\w-]{1,40}$/.test(b.id) && b.sheet && b.open);
@@ -951,8 +945,114 @@ function tabRows_(sh) {
   return sh.getRange(1, 1, n, c).getDisplayValues().filter((r, i) => i === 0 || r.some(x => String(x).trim()));
 }
 function rowsVersion_(rows) { return questionsVersion_(rows); }
+
+// ═══ V4.7.0 교재 폴더 ═══════════════════════════════════════════════════
+// 드라이브의 '열공노트 교재' 폴더에 교재(구글 시트, 교재 양식)를 넣으면 앱의 '열공노트 교재 받기'에 자동으로 나와요.
+//   ① 폴더로 묶기:   열공노트 교재/보험업법 요약/ (시트 + 표지 이미지)   → 교재 이름 = 폴더 이름
+//      폴더 안 표지: 시트와 같은 이름의 이미지 > '표지'·'cover' 이름 이미지 > 이미지가 하나뿐이면 그것
+//      폴더 안에 시트가 여러 개면 시트마다 교재 하나 (이름 = 시트 이름)
+//   ② 안 묶기:       열공노트 교재/보험업법 요약 (시트) + 보험업법 요약.jpg   → 같은 이름 이미지가 표지
+//   이름이 '_'로 시작하는 시트·폴더는 숨김.  이름 앞 '01_', '2. ' 같은 번호는 순서용 (앱에는 안 보임).
+//   요약: 교재 시트의 두 번째 탭('교재정보')에 적어요.  A열 '요약' | B열 내용  (A열 '제목' 행이 있으면 앱에 보일 이름도 바꿀 수 있어요)
+//         두 번째 탭에 항목 이름 없이 글만 적어도 그 글을 요약으로 써요.  첫 번째 탭 = 문제.
+//   표지가 없으면 앱이 제목으로 표지를 만들어요.
+// 폴더 위치: 스크립트 속성 BOOKS_FOLDER_ID (없으면 내 드라이브의 '열공노트 교재' 폴더). setupBooksFolder()를 한 번 실행하면 만들어 줘요.
+// 시트나 표지를 바꾸면(수정 시각이 바뀌면) 앱에 '업데이트' 버튼이 떠요.
+const BOOKS_FOLDER_NAME_ = '열공노트 교재';
+const COVER_WORDS_ = ['표지', 'cover'];
+function booksFolder_() {
+  const id = String(PropertiesService.getScriptProperties().getProperty('BOOKS_FOLDER_ID') || '').trim();
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { throw Error('교재 폴더를 열 수 없어요 (BOOKS_FOLDER_ID ' + id + ')'); } }
+  const it = DriveApp.getRootFolder().getFoldersByName(BOOKS_FOLDER_NAME_);
+  return it.hasNext() ? it.next() : null;
+}
+// 편집기에서 한 번 실행: 교재 폴더를 만들고(이미 있으면 그대로) 주소를 로그에 보여 줍니다. 드라이브 권한 승인도 이때 해요.
+function setupBooksFolder() {
+  let f = booksFolder_();
+  if (!f) f = DriveApp.createFolder(BOOKS_FOLDER_NAME_);
+  PropertiesService.getScriptProperties().setProperty('BOOKS_FOLDER_ID', f.getId());
+  console.log('교재 폴더: ' + f.getUrl());
+  return f.getUrl();
+}
+const bookBase_ = n => String(n).replace(/\.[a-z0-9]{2,5}$/i, '').trim().toLowerCase();
+const bookTitle_ = n => String(n).replace(/^\d{1,3}\s*[._)\]-]\s*/, '').trim() || String(n);
+const hiddenName_ = n => /^_/.test(String(n).trim());
+function folderItems_(folder) {
+  const sheets = [], images = [], folders = [];
+  for (const it = folder.getFiles(); it.hasNext();) {
+    const f = it.next(); if (hiddenName_(f.getName())) continue;
+    const t = f.getMimeType();
+    if (t === MimeType.GOOGLE_SHEETS) sheets.push(f); else if (/^image\//.test(t)) images.push(f);
+  }
+  for (const it = folder.getFolders(); it.hasNext();) { const d = it.next(); if (!hiddenName_(d.getName())) folders.push(d); }
+  const byName = (a, b) => a.getName().localeCompare(b.getName(), 'ko', { numeric: true });
+  return { sheets: sheets.sort(byName), images, folders: folders.sort(byName) };
+}
+// 교재 폴더를 훑어 교재 목록을 만듭니다: [{ id, file, title, desc, cover, order }]
+function folderBooks_() {
+  const root = booksFolder_(); if (!root) return [];
+  const out = [], same = (imgs, f) => imgs.find(x => bookBase_(x.getName()) === bookBase_(f.getName()));
+  const top = folderItems_(root);
+  const add = (file, name, cover, order) => out.push({ id: 'ygn-f-' + file.getId(), file, title: bookTitle_(name), cover: cover || null, order });
+  top.sheets.forEach(f => add(f, f.getName(), same(top.images, f), f.getName()));
+  for (const d of top.folders) {
+    const s = folderItems_(d);
+    const named = s.images.find(x => COVER_WORDS_.includes(bookBase_(x.getName()))) || s.images.find(x => bookBase_(x.getName()) === bookBase_(d.getName()));
+    const shared = named || (s.images.length === 1 ? s.images[0] : null);
+    if (s.sheets.length === 1) add(s.sheets[0], d.getName(), same(s.images, s.sheets[0]) || shared, d.getName());
+    else s.sheets.forEach(f => add(f, f.getName(), same(s.images, f) || shared, d.getName() + '/' + f.getName()));
+  }
+  return out.sort((a, b) => a.order.localeCompare(b.order, 'ko', { numeric: true }));
+}
+// 수정 시각으로 버전을 만듭니다 (시트를 열지 않아 빠름). 표지가 바뀌어도 업데이트로 봐요.
+function folderBookVer_(b) { return b.file.getLastUpdated().getTime().toString(36) + (b.cover ? '.' + b.cover.getId().slice(-6) + b.cover.getLastUpdated().getTime().toString(36) : ''); }
+function cached_(key, make) {
+  const c = CacheService.getScriptCache(), hit = c.get(key); if (hit !== null) return hit;
+  const v = make(); if (v !== null && v !== undefined && String(v).length < 95000) try { c.put(key, String(v), 21600); } catch (e) {}
+  return v;
+}
+// 표지 이미지 → 작은 이미지(data URL). 사용자는 드라이브 권한 없이 서버가 보내 주는 이미지를 받아요.
+function coverData_(file) {
+  if (!file) return '';
+  return cached_('cv:' + file.getId() + ':' + file.getLastUpdated().getTime(), () => {
+    let blob = null;
+    try {   // 드라이브 썸네일을 400px로 받기
+      const tok = ScriptApp.getOAuthToken();
+      const meta = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + file.getId() + '?fields=thumbnailLink', { headers: { Authorization: 'Bearer ' + tok } }).getContentText());
+      if (meta.thumbnailLink) blob = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=s400'), { headers: { Authorization: 'Bearer ' + tok } }).getBlob();
+    } catch (e) { console.warn('표지 썸네일: ' + (e && e.message || e)); }
+    if (!blob) blob = file.getSize() <= 70000 ? file.getBlob() : file.getThumbnail();
+    if (!blob) return '';
+    const type = String(blob.getContentType() || 'image/jpeg');
+    return 'data:' + (/^image\//.test(type) ? type : 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  }) || '';
+}
+// 두 번째 탭(교재정보) 읽기: { 요약, 제목 }. A열 항목 이름이 없으면 적힌 글 전체가 요약.
+const INFO_KEYS_ = { 요약: 'desc', 설명: 'desc', 소개: 'desc', summary: 'desc', 제목: 'title', title: 'title' };
+function bookInfo_(ss) {
+  const tab = ss.getSheets()[1]; if (!tab || tab.getLastRow() < 1) return {};
+  const v = tab.getRange(1, 1, Math.min(tab.getLastRow(), 30), Math.min(Math.max(tab.getLastColumn(), 1), 2)).getDisplayValues(), info = {};
+  for (const r of v) { const k = INFO_KEYS_[String(r[0]).trim().toLowerCase()] || INFO_KEYS_[String(r[0]).trim()]; if (k && String(r[1] || '').trim()) info[k] = String(r[1]).trim(); }
+  if (!Object.keys(info).length) { const t = v.map(r => String(r[0]).trim()).filter(Boolean).filter(x => x !== '항목').join('\n'); if (t) info.desc = t; }
+  if (info.desc) info.desc = info.desc.slice(0, 500);
+  return info;
+}
+// 문제 수 + 교재정보 (시트를 열어야 해서 수정 시각별로 6시간 저장해 둡니다)
+function folderBookMeta_(b) {
+  return JSON.parse(cached_('meta:' + b.file.getId() + ':' + b.file.getLastUpdated().getTime(), () => {
+    const ss = SpreadsheetApp.openById(b.file.getId());
+    return JSON.stringify({ count: tabRows_(ss.getSheets()[0]).length - 1, ...bookInfo_(ss) });
+  }));
+}
+
 function getCatalogV4() {
   const ss = database_(), books = [BUILTIN_BOOK_];
+  let folder = [];
+  try { folder = folderBooks_(); } catch (e) { console.warn('교재 폴더: ' + (e && e.message || e)); }
+  for (const b of folder) {
+    try { const m = folderBookMeta_(b); books.push({ id: b.id, title: m.title || b.title, desc: m.desc || '', count: m.count, ver: folderBookVer_(b), cover: coverData_(b.cover) }); }
+    catch (e) { console.warn('교재 ' + b.title + ': ' + (e && e.message || e)); }
+  }
   for (const b of catalogRows_()) {
     try { const rows = tabRows_(openTab_(b.sheet, ss)); books.push({ id: 'ygn-' + b.id, title: b.title || b.id, desc: b.desc, count: rows.length - 1, ver: rowsVersion_(rows) }); }
     catch (e) { console.warn('교재목록 ' + b.id + ': ' + (e && e.message || e)); }
@@ -960,7 +1060,14 @@ function getCatalogV4() {
   return JSON.stringify({ books });
 }
 function getBookV4(id) {
-  const b = catalogRows_().find(x => 'ygn-' + x.id === String(id));
+  id = String(id);
+  if (id.startsWith('ygn-f-')) {   // 교재 폴더 안의 시트만 내려 줍니다 (다른 파일 id로는 못 읽어요)
+    const b = folderBooks_().find(x => x.id === id);
+    if (!b) throw Error('교재를 찾을 수 없어요. 교재 폴더에서 옮겨졌거나 숨겨졌을 수 있어요.');
+    const ss = SpreadsheetApp.openById(b.file.getId()), info = bookInfo_(ss);
+    return JSON.stringify({ id, title: info.title || b.title, desc: info.desc || '', ver: folderBookVer_(b), cover: coverData_(b.cover), rows: tabRows_(ss.getSheets()[0]) });
+  }
+  const b = catalogRows_().find(x => 'ygn-' + x.id === id);
   if (!b) throw Error('교재를 찾을 수 없어요: ' + id);
   const rows = tabRows_(openTab_(b.sheet));
   return JSON.stringify({ id: 'ygn-' + b.id, title: b.title || b.id, ver: rowsVersion_(rows), rows });
