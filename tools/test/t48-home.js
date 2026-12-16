@@ -127,5 +127,15 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   click(w, '[data-act="type-sort"][data-v="name"]'); const nm = names();
   check('type sort name', JSON.stringify(nm) === JSON.stringify([...nm].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))), nm.slice(0, 3).join('|'));
   click(w, '[data-act="type-sort"][data-v="sheet"]'); check('type sort sheet', Y.Type.sort() === 'sheet');
+
+  // V4.10: 학습 탭 = 내 학습 목록
+  click(w, '#tabbar [data-v="question"]'); check('tab label 학습', /학습/.test(w.document.querySelector('#tabbar [data-v="question"]').textContent) && Y.UI.qtab === 'mine');
+  const rows = w.document.querySelectorAll('.sl-row'); check('mine list has free + saved 5분', rows.length >= 2 && /5분 학습/.test(txt()), rows.length);
+  Y.Side.begin({ kind: 'quick', ids: Y.Store.all.slice(0, 3).map(q => q.id), label: '테스트 리스트' }); await sleep(20);
+  Y.UI.go('question'); Y.UI.qtab = 'mine'; Y.UI.render();
+  check('both saved', Y.SL.list().length === 2 && Y.SL.cards()[0].title === '테스트 리스트', Y.SL.list().map(c => c.title).join('|'));
+  const five = Y.SL.list().find(c => c.title === '5분 학습'); Y.SL.resume(five.id); await sleep(20);
+  check('resume saved 5분 at its pos', Y.UI.view === 'solve' && Y.Free.v4.side.label === '5분 학습' && Y.Free.v4.side.pos === 1, Y.Free.v4.side.pos);
+  Y.UI.go('home'); check('home in-progress list', /진행 중인 학습/.test(txt()));
   console.log('errors:', errs);
 })();

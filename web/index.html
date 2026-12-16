@@ -350,6 +350,10 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .ob-dots .on{color:var(--color-brand-default);font-weight:700}.ob-dots .on i{background:var(--color-brand-default);color:var(--color-on-brand)}
 .ob-dots .done i{background:var(--color-brand-subtle);color:var(--color-brand-default)}
 .ob-body .title-l{margin-bottom:6px}
+.sl-row{display:flex;align-items:center;gap:4px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--color-border-default)}.sl-row:last-child{border-bottom:0}
+.sl-row>.grow{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0}.sl-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-tag{align-self:flex-start;font-size:11px;font-weight:700;color:var(--color-brand-default);background:var(--color-brand-subtle);border-radius:6px;padding:1px 6px}
+.sl-bar{display:block;height:4px;border-radius:2px;background:var(--color-bg-subtle);margin-top:6px;overflow:hidden}.sl-bar i{display:block;height:100%;background:var(--color-brand-default)}
 .report3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:var(--space-12)}.report3 small{font-size:12px;font-weight:500;margin-left:1px}
 .optx{margin:-2px 0 10px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--color-bg-subtle);font-size:14px;line-height:1.6}
 .optx.ok{background:var(--color-feedback-correct-subtle);border-left:3px solid var(--color-feedback-correct)}
@@ -380,7 +384,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.9.0',
+  version: 'V4.10.0',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -1449,7 +1453,7 @@ const ICON = {
   play: '<path d="M7 4v16l13-8z"/>', chev: '<path d="m9 5 7 7-7 7"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5 12 5 5 9-10"/>', sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/>'
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="${n === 'star' && cls.includes('fill') ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
-const TABS = [['home', '홈'], ['question', '문제'], ['wrong', '오답노트'], ['stats', '통계'], ['desk', '내 책상']];
+const TABS = [['home', '홈'], ['question', '학습'], ['wrong', '오답노트'], ['stats', '통계'], ['desk', '내 책상']];
 const TAB_OF = { home: 'home', question: 'question', solve: 'question', result: 'question', typeDone: 'question', goalSettings: 'question', wrong: 'wrong', stats: 'stats', desk: 'desk' };
 
 const UI = {
@@ -1556,7 +1560,8 @@ const V = {
   /* ── 문제 탭 ── */
   question() {
     const tab = UI.qtab || (Goal.mode === 'goal' && Goal.plan ? 'goal' : 'free');
-    const seg = `<div class="seg" role="tablist">${[['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (tab === 'mine') return SL.page.call(this);
+    const seg = `<div class="seg" role="tablist">${[['mine', '내 학습'], ['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const r = tab === 'goal' ? this.goalPanel() : tab === 'type' ? this.typePanel() : this.freePanel();
     return { html: `${this.top('문제')}${seg}${r.html}`, cta: r.cta };
   },
@@ -1947,7 +1952,7 @@ function draftFromFree() { UI.draft = { ...clone(Free.applied), subject: Free.su
 function toggleIn(arr, v) { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); }
 
 const ACT = {
-  tab: v => { if (v === 'question') UI.go('question'); else UI.go(v); },
+  tab: v => { if (v === 'question') { UI.qtab = 'mine'; UI.go('question'); } else UI.go(v); },
   qtab: v => { UI.qtab = v; if (v === 'goal' && Goal.plan && Goal.mode !== 'goal') Goal.setMode('goal'); if (v === 'free' && Goal.mode !== 'free') Goal.setMode('free'); UI.go('question', { tab: v }); },
   reload: () => location.reload(),
   'reset-local': () => UI.confirm('이 기기 임시 데이터를 지울까요?', '이 브라우저에 저장된 학습 위치·목표학습 임시본만 지워요. 구글시트의 학습 기록과 목표학습 기록은 그대로이고 다시 불러와요.', '지우고 다시 열기', () => { [CFG.keys.plan, CFG.keys.prefs].forEach(k => localStorage.removeItem(k)); location.reload(); }, false),
@@ -2410,6 +2415,64 @@ const DayLog = {
 };
 const recSubmitV47 = Rec.submit;
 Rec.submit = function (event, onSuccess) { const ok = recSubmitV47.call(this, event, onSuccess); if (ok) try { DayLog.add(event); } catch (e) {} return ok; };
+/* 저장한 학습 (학습 탭 '내 학습'): 시작한 학습을 시험별로 자동 저장, 별표로 고정, 눌러서 그 자리부터 이어 풀기 */
+const SL = {
+  KEY: 'yeolgong-saved-study', MAX: 12,
+  all() { return load(this.KEY, {}); },
+  list() { return (this.all()[Shelf.data.current] || []); },
+  save(list) { const m = this.all(); m[Shelf.data.current] = list; store(this.KEY, m); },
+  sideId: s => 'side:' + (s.kind || '') + ':' + (s.label || ''), // 같은 이름의 학습은 최신 것 하나만
+  // 지금 진행 중인 바로 풀기 계열(학습리스트·오답·유형·5분 학습…)을 목록에 저장
+  keepSide() {
+    const s = Free.v4.side; if (!s || !s.ids?.length) return;
+    const id = this.sideId(s), list = this.list(), old = list.find(c => c.id === id);
+    const card = { id, title: (old && old.rename) || s.label || '바로 풀기', rename: old?.rename || '', star: !!old?.star, at: Date.now(), snap: JSON.parse(JSON.stringify(s)) };
+    const rest = list.filter(c => c.id !== id), out = [card, ...rest];
+    let n = 0; this.save(out.filter(c => c.star || ++n <= this.MAX));
+  },
+  resume(id) {
+    const c = this.list().find(x => x.id === id); if (!c) return;
+    const cur = Free.v4.side;
+    if (!(cur && this.sideId(cur) === id)) { this.keepSide(); Free.v4.side = JSON.parse(JSON.stringify(c.snap)); Free.persist(); }
+    UI.go('solve', { runner: 'side' });
+  },
+  // 학습 목록 (지금 진행 중 + 저장한 학습). 첫 줄 = 마지막 학습
+  cards() {
+    const f = Free, fq = f.queue.length, fdone = f.study === 'reading' ? f.readIds.size : Object.keys(f.answers).length, cur = Free.v4.side, curId = cur && this.sideId(cur);
+    const out = [{ id: 'free', kind: 'free', title: `자율학습 · ${f.subject === ALL ? '전체 과목' : f.subject} · ${ORDER_NAMES[f.mode]}${f.applied.paths.length ? ' · 유형 ' + f.applied.paths.length : ''}${f.applied.years.length ? ' · ' + f.applied.years.join('·') + '년' : ''}`, sub: `${f.study === 'reading' ? '회독' : '문제풀이'} · 세트 ${f.setIndex + 1}/${f.setTotal()} · ${Math.min(f.pos + 1, fq)}/${fq}`, p: pct(fdone, fq), act: 'continue-free', star: true }];
+    if (Goal.plan) { const t = Goal.today(), gs = Goal.session; out.push({ id: 'goal', kind: 'goal', title: `목표학습 · ${Goal.plan.config.rounds}회독`, sub: gs && !gs.paused ? `DAY ${Goal.plan.days.indexOf(gs.day) + 1} · ${gs.pos + 1}/${gs.tasks.length}` : `오늘 기본 ${t.base.length} · 복습 ${t.reviews.length}`, p: pct(Goal.countRound(), Goal.plan.config.rounds), act: gs && !gs.paused ? 'resume-goal' : 'qtab', v: 'goal', star: true }); }
+    const saved = this.list().map(c => { const s = c.id === curId ? cur : c.snap; return { id: c.id, kind: 'side', title: c.title, sub: `${s.study === 'reading' ? '회독' : '문제풀이'} · ${Math.min(s.pos + 1, s.ids.length)}/${s.ids.length}${c.id === curId ? ' · 진행 중' : ''}`, p: pct(s.pos, s.ids.length), act: 'sl-resume', v: c.id, star: c.star, at: c.at, own: true }; });
+    if (cur && !saved.some(c => c.id === curId)) saved.unshift({ id: curId, kind: 'side', title: cur.label || '바로 풀기', sub: `${Math.min(cur.pos + 1, cur.ids.length)}/${cur.ids.length} · 진행 중`, p: pct(cur.pos, cur.ids.length), act: 'resume-side', own: false });
+    const all = [...out, ...saved], last = LastRun.get(), key = last === 'side' ? curId : last;
+    const i = all.findIndex(c => c.id === key); if (i > 0) all.unshift(all.splice(i, 1)[0]);
+    return all;
+  },
+  row(c, opt = {}) {
+    const tag = { free: '자율', goal: '목표', side: '저장' }[c.kind];
+    return `<div class="sl-row"><button class="grow" data-act="${c.act}" ${c.v ? `data-v="${esc(c.v)}"` : ''}><span class="sl-tag">${tag}</span><b>${esc(c.title)}</b><span class="caption tert">${esc(Shelf.exam().name)} · ${esc(c.sub)}</span>${this.mini(c.p)}</button>
+      ${opt.manage && c.own ? `<button class="icon-btn sm ${c.star ? 'on' : ''}" data-act="sl-star" data-v="${esc(c.id)}" aria-label="고정">${ic('star', c.star ? 'fill' : '')}</button><button class="icon-btn sm" data-act="sl-del" data-v="${esc(c.id)}" aria-label="목록에서 지우기">${ic('close')}</button>` : ic('chev', 'tert')}</div>`;
+  },
+  mini: p => `<span class="sl-bar"><i style="width:${p}%"></i></span>`,
+  page() {
+    const cs = SL.cards();
+    return { html: `${this.top('학습')}
+      <div class="seg" role="tablist">${[['mine', '내 학습'], ['free', '자율학습'], ['type', '유형별'], ['goal', '목표학습']].map(([k, l]) => `<button role="tab" data-act="qtab" data-v="${k}" class="${k === 'mine' ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <section class="section"><h3>내 학습 <span class="caption tert">${esc(Shelf.exam().name)} · 맨 위가 마지막 학습</span></h3><div class="card list-card">${cs.map(c => SL.row(c, { manage: true })).join('')}</div>
+      <p class="note">학습리스트·오답·유형·5분 학습을 시작하면 여기에 자동으로 쌓여요. 별표를 누르면 지워지지 않게 고정돼요.</p></section>
+      <section class="section"><h3>새 학습 만들기</h3><div class="quick">
+        <button class="card" data-act="qtab" data-v="free"><span class="body-s muted">조건 골라서</span><b style="font-size:17px">자율학습</b></button>
+        <button class="card" data-act="qtab" data-v="type"><span class="body-s muted">유형끼리 묶어</span><b style="font-size:17px">유형별</b></button>
+        <button class="card" data-act="qtab" data-v="goal"><span class="body-s muted">시험일에 맞춰</span><b style="font-size:17px">목표학습</b></button></div>
+        <button class="btn secondary l" style="width:100%;margin-top:8px" data-act="quick5">${ic('play')} 5분 학습 바로 시작</button></section>` };
+  },
+  // 홈: 이어서 학습 아래에 진행 중인 다른 학습 2개
+  homeList() {
+    const cs = SL.cards().slice(1, 3); if (!cs.length) return '';
+    return `<section class="section"><h3>진행 중인 학습 <button class="link" data-act="qtab" data-v="mine">전체 보기</button></h3><div class="card list-card">${cs.map(c => SL.row(c)).join('')}</div></section>`;
+  }
+};
+const sideBeginV48 = Side.begin;
+Side.begin = function (opt, change) { SL.keepSide(); const r = sideBeginV48.call(this, opt, change); SL.keepSide(); return r; };
 // 이어서 학습 = 이 시험에서 마지막으로 푼 학습 (자율·바로 풀기/유형·목표학습)
 const LastRun = {
   KEY: 'yeolgong-last-run',
@@ -2502,10 +2565,14 @@ V.home = function () {
   if (Store.ready && Onboard.needed()) return Onboard.view();
   const r = homeV47.call(this); if (!Store.all.length) return r;
   r.html = r.html.replace('<section class="card continue">', Today.card() + DayLog.tiles() + '<section class="card continue">');
+  const gi = r.html.indexOf('</section>', r.html.indexOf('<section class="card continue">')) + 10; r.html = r.html.slice(0, gi) + SL.homeList() + r.html.slice(gi);
   return r;
 };
 Object.assign(ACT, {
   quick5: () => Quick5.start(),
+  'sl-resume': v => SL.resume(v),
+  'sl-star': v => { const l = SL.list(), c = l.find(x => x.id === v); if (c) { c.star = !c.star; SL.save(l); } },
+  'sl-del': v => { SL.save(SL.list().filter(x => x.id !== v)); UI.toast('목록에서 지웠어요 (푼 기록은 남아요)'); },
   // 풀이 중 닫기: 끝나기 전이면 한 번 확인 (기록·위치는 저장돼요)
   'solve-close': () => { const x = V.ctx(); if (x && !(x.done && x.pos === x.total - 1) && (x.pos > 0 || x.done)) UI.confirm('학습을 멈출까요?', '여기까지 푼 기록과 위치는 저장돼요. 홈의 이어서 학습에서 이 문제부터 다시 풀 수 있어요.', '나가기', () => backFromSolve(), false); else backFromSolve(); },
   'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
@@ -2513,11 +2580,11 @@ Object.assign(ACT, {
   'ob-skip': () => { Onboard.done(); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
-NO_RENDER.add('quick5'); NO_RENDER.add('ob-start');
+NO_RENDER.add('quick5'); NO_RENDER.add('sl-resume'); NO_RENDER.add('ob-start');
 // 시험일 입력은 지금 시험(책장 기준)에 저장해요 (예전 내 책상 값도 같이 맞춤)
 CHANGE.exam = el => { const e = Shelf.exam(); e.examDate = el.value; Shelf.save(); Store.prefs.examDate = el.value; Store.savePrefs(); UI.render(); };
 
-window.YG = { Type, Side, DayLog, LastRun, Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
+window.YG = { SL, Type, Side, DayLog, LastRun, Quick5, Today, Onboard, Shelf, Importer, UI, Store, Api, Rec, Catalog, BookStore, Covers, LocalHist, SheetLink, Free, Goal, V, QShape }; // 테스트·점검용
 
 /* ── 10. 시작 ──────────────────────────────────────────────────── */
 function boot(data) {
