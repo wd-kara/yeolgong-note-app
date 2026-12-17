@@ -92,10 +92,13 @@ const click = (w, sel) => { const el = w.document.querySelector(sel); if (!el) t
   let dom = await open(), w = dom.window, Y = w.YG;
   await sleep(500);
   const txt = () => w.document.getElementById('app').textContent;
-  check('onboard shown', /어떤 시험을 준비하나요/.test(txt()), txt().slice(0, 80));
+  check('onboard shown', /어떤 공부를 하세요/.test(txt()), txt().slice(0, 80));
   check('fresh: no default exam/books', Y.Shelf.data.books.length === 0 && Y.Shelf.exam().name === '');
   Y.Catalog.list = [{ id: 'ygn-bank', builtin: true, title: '기출 샘플', exam: '샘플 시험', count: 10 }, { id: 'x', title: '다른 교재', exam: '다른 시험' }]; Y.UI.render();
-  check('exam list from catalog + examples', /샘플 시험/.test(txt()) && /정보처리기사/.test(txt()) && /교재 있음/.test(txt()));
+  check('who tiles first', /어떤 공부를 하세요/.test(txt()) && !!w.document.querySelector('[data-act="ob-own"]'));
+  click(w, '[data-act="ob-who"][data-v="자격증"]'); check('자격증 list', /정보처리기사/.test(txt()));
+  click(w, '[data-act="ob-who"][data-v=""]'); click(w, '[data-act="ob-who"][data-v="기타"]');
+  check('exam list from catalog + examples', /샘플 시험/.test(txt()) && /보험설계사/.test(txt()) && /교재 있음/.test(txt()));
   click(w, '[data-act="ob-exam-name"][data-v="샘플 시험"]'); check('books shown checked', /함께 추가할 교재/.test(txt()) && /기출 샘플/.test(txt()));
   click(w, '[data-act="ob-exam-go"]'); await sleep(200);
   check('books added → straight to step3', /첫 문제를 풀어 볼까요/.test(txt()) && Y.Shelf.exam().name === '샘플 시험' && Y.Store.all.length > 0, Y.Shelf.exam().name + ' ' + Y.Store.all.length);
