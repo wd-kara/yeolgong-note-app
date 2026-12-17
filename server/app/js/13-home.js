@@ -19,7 +19,9 @@ const Home = {
   // 홈 큰 카드: 마지막 학습카드 (카드 이름을 누르면 다른 카드로 바꿔요) + 버튼 3개
   hero(c) {
     if (!c) return `<section class="card hero empty"><p class="caption tert">학습카드</p><h3 class="title-m" style="margin:6px 0 4px">학습카드를 만들어 시작해요</h3>
-      <p class="body-s muted">모든 학습은 학습카드에서 시작해요. 시험·교재·출제 순서를 골라 두면 여기서 바로 이어서 공부해요.</p><button class="btn primary l" style="margin-top:14px;width:100%" data-act="card-new">${ic('plus')} 학습카드 만들기</button></section>`;
+      <p class="body-s muted">모든 학습은 학습카드에서 시작해요. 교재를 누르면 바로 카드를 만들어 공부할 수 있어요.</p>
+      ${Shelf.data.books.slice(0, 4).map(b => `<button class="pick-row" data-act="book-start" data-v="${esc(b.id)}">${ic('book')}<span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · 눌러서 학습하기</span></span>${ic('chev', 'tert')}</button>`).join('')}
+      <button class="btn primary l" style="margin-top:14px;width:100%" data-act="card-new">${ic('plus')} 학습카드 직접 만들기</button></section>`;
     const st = Cards.stats(c), many = Cards.list.length > 1;
     return `<section class="card hero"><div class="hero-top"><span class="tags">${cardTags(c)}</span></div>
       <button class="hero-name" ${many ? 'data-act="sheet-open" data-v="homeCard"' : 'data-act="card-open" data-v="' + c.id + '"'}><b class="title-l">${esc(Cards.title(c))}</b>${many ? `<span class="caption">바꾸기 ${ic('chev')}</span>` : ''}</button>

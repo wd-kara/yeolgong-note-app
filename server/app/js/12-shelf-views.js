@@ -33,7 +33,7 @@ const SV = {
   bookCard(b) {
     const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
     return `<div class="book-card" title="${esc(exams.join(', '))}">
-      ${ed ? `<label class="cv-wrap">${coverHtml(b)}<span class="cv-btn">표지 바꾸기</span><input type="file" accept="image/*" data-act-change="cover-file" data-v="${esc(b.id)}" hidden></label>` : coverHtml(b)}
+      ${ed ? `<label class="cv-wrap">${coverHtml(b)}<span class="cv-btn">표지 바꾸기</span><input type="file" accept="image/*" data-act-change="cover-file" data-v="${esc(b.id)}" hidden></label>` : `<button class="cv-tap" data-act="book-start" data-v="${esc(b.id)}" aria-label="${esc(b.title)} 학습하기">${coverHtml(b)}</button>`}
       <b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.length}과목</span>
       ${exams.length ? '' : '<span class="caption warn-t">시험에 연결 안 됨</span>'}<span>${srcBadge(b.source)}</span>
       ${ed && Covers.mine(b.id) ? `<button class="cv-reset" data-act="cover-reset" data-v="${esc(b.id)}">${b.source === 'ygn' && !b.builtin ? '열공노트 표지로' : '기본 표지로'}</button>` : ''}

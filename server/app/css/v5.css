@@ -123,3 +123,9 @@
 .sort-row .seg{flex:1}
 .pass-head{flex-wrap:wrap;gap:2px 8px}.pass-head b{white-space:nowrap}.pass-acts button span{text-align:center;line-height:1.25}
 .pass-box{margin:4px 8px 10px;padding:12px}.pass-acts{gap:6px}.pass-acts button{padding:8px 2px;font-size:12.5px}
+/* 교재 눌러 학습카드 만들기 */
+.cv-tap{display:block;width:100%;padding:0;border:0;background:none;text-align:inherit}
+.bs-sum{display:flex;flex-direction:column;gap:6px;padding:14px 16px}.bs-sum>b{font-size:16px;margin-bottom:4px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px}.kv>span{color:var(--color-text-tertiary)}.kv>b{text-align:right}
+.ok-banner{background:var(--color-brand-subtle);color:var(--color-brand-default);border-radius:var(--radius-md);padding:12px;text-align:center;font-weight:700;margin-top:12px}
+.hero.empty .pick-row{margin-top:8px;width:100%}

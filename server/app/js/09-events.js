@@ -62,6 +62,9 @@ const ACT = {
   },
   'cf-sub': v => toggleIn(CardForm.draft().subjects, v),
   'cf-study': v => { CardForm.draft().study = v; },
+  'cf-goal': v => { CardForm.draft().goal = +v; },
+  'book-start': v => { UI.sheet = { type: 'bookStart', v }; },
+  'book-start-go': v => { const c = Cards.fromBook(v); UI.sheet = null; if (c) Cards.open(c.id); },
   'cf-order': v => { CardForm.draft().order = v; },
   // ── 벼락치기 · 5분 취약유형
   'cram-open': v => { UI.sheet = { type: 'cram', v }; },
@@ -151,7 +154,7 @@ const ACT = {
   'sheet-ok': () => { const s = UI.sheet; UI.sheet = null; s.fn && s.fn(); }
 };
 const NO_RENDER = new Set(['tab', 'go', 'go-home', 'go-study', 'reload', 'card-new', 'card-edit', 'card-back', 'card-save', 'card-save-start', 'card-open', 'card-next-round', 'cram-go', 'cram-resume', 'cram-next', 'cram-restart', 'cram-solve-same',
-  'weak-open', 'weak-back', 'weak-step', 'type-solve', 'type-wrong', 'type-go', 'solve-close', 'side-close', 'side-retry', 'quick-one', 'next', 'prev', 'grid-go', 'ob-exam-go', 'ob-card-save', 'ob-finish', 'ob-reopen', 'cf-book-get']);
+  'weak-open', 'weak-back', 'weak-step', 'type-solve', 'type-wrong', 'type-go', 'solve-close', 'side-close', 'side-retry', 'quick-one', 'next', 'prev', 'grid-go', 'ob-exam-go', 'ob-card-save', 'ob-finish', 'ob-reopen', 'cf-book-get', 'book-start-go']);
 const CHANGE = {
   flag: el => { const x = V.ctx(); if (x) setFlag(x.q.id, el.checked); UI.render(); },
   'card-date': el => { const e = Shelf.exam(CardForm.draft().exam); if (e) { e.examDate = el.value; Shelf.save(); UI.render(); } },

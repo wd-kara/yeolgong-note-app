@@ -2,7 +2,7 @@
    앱의 중심 단위. 카드 한 장 = "어떤 시험의 어떤 교재를, 어떤 순서·방식으로 푸는지" + 멈춘 자리.
    카드 = { id, title(직접 붙인 이름, 비면 자동), exam, books[](비면 그 시험 교재 전체), subjects[](비면 전체),
             order: 'ordered'(교재 순서)|'random'|'wrong'(오답률 높은 순), wrongOnly(오답 복습), study: 'quiz'|'reading',
-            star, rank(내 마음대로 순서), createdAt, at(마지막 학습), round(회독), seed(랜덤 순서) }
+            star, rank(내 마음대로 순서), createdAt, at(마지막 학습), round(회독), goal(목표 회독, 기본 3), seed(랜덤 순서) }
    진행 = Prog.state.sessions['card:'+id] (Side 세션) */
 const ORDERS = { ordered: '순서대로', random: '랜덤', wrong: '오답률 높은 순' };
 const STUDY = { quiz: '문제풀이', reading: '회독' };
@@ -42,7 +42,7 @@ const Cards = {
   stats(c) {
     const qs = this.base(c), hs = qs.map(hist), co = hs.reduce((a, h) => a + h.correct, 0), w = hs.reduce((a, h) => a + h.wrong, 0), s = this.sess(c);
     const done = s ? (s.study === 'reading' ? s.reads.length : Object.keys(s.answers).length) : 0;
-    return { n: qs.length, rate: co + w ? pct(co, co + w) : null, wrongs: qs.filter(isWrong).length, pos: s ? Math.min(s.pos, s.ids.length) : 0, total: s ? s.ids.length : this.pool(c).length, done, finished: !!s && s.pos >= s.ids.length, round: c.round || 1 };
+    return { n: qs.length, rate: co + w ? pct(co, co + w) : null, wrongs: qs.filter(isWrong).length, pos: s ? Math.min(s.pos, s.ids.length) : 0, total: s ? s.ids.length : this.pool(c).length, done, finished: !!s && s.pos >= s.ids.length, round: c.round || 1, goal: c.goal || 3 };
   },
   hasSummary(c) { return this.base(c).some(hasNote); },
   touch(id) { const c = this.get(id); if (c) c.at = Date.now(); Prog.state.last = id; },
@@ -56,8 +56,16 @@ const Cards = {
       if (scope) delete Prog.state.sessions[this.skey(old.id)];  // 범위·순서가 바뀌면 처음부터
       Prog.save(); return old;
     }
-    const c = { star: false, title: '', subjects: [], books: [], wrongOnly: false, ...d, id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), createdAt: Date.now(), at: 0, round: 1, seed: Math.floor(Math.random() * 1e9), rank: -Date.now() };
+    const c = { star: false, title: '', subjects: [], books: [], wrongOnly: false, goal: 3, ...d, id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), createdAt: Date.now(), at: 0, round: 1, seed: Math.floor(Math.random() * 1e9), rank: -Date.now() };
     this.list.push(c); Prog.state.last = c.id; Prog.save(); return c;
+  },
+  // 교재 하나로 바로 만드는 카드 (책장·홈에서 교재를 눌렀을 때, 2026-12-18 결정)
+  // 시험 = 교재에 연결된 시험(없으면 '내 교재'), 제목 = 교재 이름, 문제풀이 · 순서대로 · 전체 과목 · 목표 3회독
+  ofBook(bookId) { return this.list.find(c => c.books.length === 1 && c.books[0] === bookId) || null; },
+  fromBook(bookId) {
+    const b = Shelf.book(bookId); if (!b) return null;
+    let exam = b.examIds.find(id => Shelf.exam(id)); if (!exam) { exam = ObExam.ensure('내 교재'); Shelf.linkBook(b.id, exam, true); Shelf.save(); }
+    return this.save({ exam, books: [b.id], subjects: [], order: 'ordered', study: 'quiz', wrongOnly: false, title: b.title, goal: 3 });
   },
   remove(id) {
     Prog.state.cards = this.list.filter(c => c.id !== id); delete Prog.state.sessions[this.skey(id)]; delete Prog.state.cram[id];
