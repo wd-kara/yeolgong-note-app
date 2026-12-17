@@ -2089,7 +2089,7 @@ const ACT = {
   'grounds-set': v => { const c = UI.gdraft; c.rounds = Number(v); Object.assign(c, Goal.normalize(c)); },
   grmode: v => { const c = UI.gdraft, i = Number(v); c.roundModes[i] = c.roundModes[i] === 'read' ? 'quiz' : 'read'; },
   'goal-save': () => { const c = Goal.normalize(clone(UI.gdraft)); const err = Goal.save(c); if (err) { UI.p = { err }; UI.render(); return; } UI.qtab = 'goal'; UI.go('question', { tab: 'goal' }); UI.toast('목표학습 설정을 저장했어요'); },
-  'sheet-close': () => { UI.sheet = null; },
+  'sheet-close': () => { UI.sheet = null; if (typeof Onboard !== 'undefined') Onboard.own = false; },
   'sheet-ok': () => { const s = UI.sheet; UI.sheet = null; s.fn && s.fn(); },
   'f-reset': () => { UI.draft = { ...Free.defaults(), subject: UI.draft.subject, order: 'ordered' }; UI.picker = { major: '', middle: '', topic: '' }; },
   'f-sub': v => { const d = UI.draft; UI.draft = { ...d, subject: v, paths: d.paths.filter(p => v === ALL || (p.topic || p.middle || p.major).startsWith(v + ' / ')), years: d.years.filter(y => Store.all.some(q => subjectMatch(q, v) && String(q.year) === y)), exams: d.exams.filter(x => Store.all.some(q => subjectMatch(q, v) && examOf(q) === x)) }; UI.picker = { major: '', middle: '', topic: '' }; },
@@ -2828,7 +2828,16 @@ const ObExam = {
 document.addEventListener('input', e => { if (e.target.id !== 'ob-q') return; const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); });
 // 첫 실행 '교재 받기' 단계에서 교재를 추가하면(열공노트 교재·드라이브·휴대폰 파일 어디서든) 안내 화면으로 돌아와 다음 단계로
 const shelfCommitOb = Shelf.commit.bind(Shelf);
-Shelf.commit = function (msg) { const r = shelfCommitOb(msg); try { if (Onboard.step === 1 && !load(ONBOARD_KEY, false) && Shelf.booksOf().length) { Onboard.step = 2; UI.sheet = null; UI.go('home'); } } catch (e) {} return r; };
+Shelf.commit = function (msg) {
+  const r = shelfCommitOb(msg);
+  try {
+    if ((Onboard.step === 1 || Onboard.own) && !load(ONBOARD_KEY, false) && Shelf.booksOf().length) {
+      const e = Shelf.exam(); if (Onboard.own && !e.name) { e.name = '내 교재'; delete Shelf.data.fresh; Shelf.save(); }
+      Onboard.own = false; Onboard.step = 2; UI.sheet = null; UI.go('home');
+    }
+  } catch (e) {}
+  return r;
+};
 const homeV47 = V.home;
 V.home = function () {
   if (Store.ready && Onboard.needed()) { if (!Catalog.list && !Catalog.loading && !Catalog.error) Catalog.fetch().then(() => UI.render()); return Onboard.view(); }
@@ -2893,7 +2902,8 @@ Object.assign(ACT, {
   'ob-exam-name': v => { const o = Onboard.pick(); o.name = v; o.custom = false; o.off = []; o.error = ''; },
   'ob-cat': v => { Onboard.pick().cat = v; },
   'ob-who': v => { const o = Onboard.pick(); o.who = v; o.cat = v || '전체'; o.q = ''; },
-  'ob-own': () => { const o = Onboard.pick(); o.who = '내 교재'; o.name = '내 교재'; o.off = []; ObExam.go().then(() => { UI.sheet = { type: 'addbook' }; UI.render(); }); },
+  // 내 교재로 공부하기: 교재 추가 창만 열어요. 실제로 교재를 추가해야 '내 교재' 시험이 생기고 다음 단계로 (닫으면 그대로 시험 고르기)
+  'ob-own': () => { Onboard.own = true; UI.sheet = { type: 'addbook' }; UI.render(); },
   'ob-exam-custom': () => { const v = ($('ob-q')?.value || '').trim(); if (!v) { UI.toast('시험 이름을 적어 주세요'); return; } const o = Onboard.pick(); o.name = v; o.custom = true; o.off = []; },
   'ob-book': v => toggleIn(Onboard.pick().off, v),
   'ob-exam-go': () => { ObExam.go(); },
