@@ -78,6 +78,7 @@ const ACT = {
   'home-card': v => { Prog.state.last = v; Prog.save(); UI.sheet = null; },
   'weak-step': v => Weak.step(Number(v)),
   'weak-back': () => goBack('home'),
+  'weak-none': () => UI.toast('이 교재에는 핵심정리가 없어요. 교재 파일에 핵심정리 탭이나 칸을 넣으면 열려요'),
   'type-solve': v => { const g = typeOfWeak(v); if (g) Side.begin({ kind: 'quick', ids: g.qs.map(q => q.id), label: '유형 문제풀이 · ' + g.label }); },
   'type-wrong': v => { const g = typeOfWeak(v), ids = g ? g.qs.filter(isWrong).map(q => q.id) : []; if (ids.length) Side.begin({ kind: 'quick', ids, label: '오답 풀기 · ' + g.label }); else UI.toast('이 유형에 틀린 문제가 없어요'); },
   'type-go': v => ACT['type-solve'](v),
