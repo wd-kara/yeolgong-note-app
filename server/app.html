@@ -282,6 +282,8 @@ h1,h2,h3,p{margin:0}
 .sheet-foot .cta-sum{flex:1;min-width:0}.sheet-foot .btn.l{flex:0 0 auto;width:auto;padding:0 22px}
 .stepper div b{font-size:15px}
 body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.toast span{flex:1}
+/* 알림(토스트)이 아래 버튼을 가려 눌리지 않던 문제: 글자는 눌림을 통과시키고, 아래 시트가 열려 있으면 화면 위쪽에 띄워요 */
+.toast{pointer-events:none}.toast button{pointer-events:auto}body:has(#sheet .sheet) .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:60}
 .diag{white-space:pre-wrap;text-align:left;font-size:11px;line-height:16px;background:var(--color-bg-subtle);border-radius:8px;padding:10px;margin:12px 0;max-height:160px;overflow:auto;color:var(--color-text-secondary)}
 
 
@@ -393,7 +395,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.13.0',
+  version: 'V4.13.1',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   limits: ['all', '5', '10', '20', '40'],
@@ -714,7 +716,8 @@ const Shelf = {
   flash() { const m = sessionStorage.getItem(FLASH_KEY); if (m) { sessionStorage.removeItem(FLASH_KEY); setTimeout(() => UI.toast(m), 50); } },
   dday(e = this.exam()) { return e.examDate ? Math.ceil((stamp(e.examDate) - stamp(localDay())) / DAY) : null; },
   ddayText(e) { const d = this.dday(e); return d === null ? '시험일 미정' : d > 0 ? 'D-' + d : d === 0 ? 'D-DAY' : 'D+' + (-d); },
-  addExam(name) { const id = 'e' + Date.now().toString(36); this.data.exams.push({ id, name, examDate: '', subjects: [] }); return id; },
+  addExam(name) { const blank = this.data.exams.find(e => !e.name); if (blank) { blank.name = name; delete this.data.fresh; return blank.id; } // 첫 실행에서 건너뛴 빈 시험 자리를 먼저 써요
+    const id = 'e' + Date.now().toString(36); this.data.exams.push({ id, name, examDate: '', subjects: [] }); return id; },
   linkBook(bookId, examId, on) {
     const b = this.book(bookId), e = this.exam(examId); if (!b || !e) return;
     b.examIds = on ? [...new Set([...b.examIds, examId])] : b.examIds.filter(x => x !== examId);
@@ -1473,6 +1476,8 @@ const TAB_OF = { home: 'home', question: 'question', solve: 'question', result: 
 const UI = {
   view: 'home', p: {}, sheet: null, pick: null, override: null, toastMsg: null, toastAct: null, toastTimer: null, edit: false, qtab: null, wtab: 'wrong', wsub: ALL, draft: null, picker: null, gdraft: null, retryChange: false,
   go(view, p = {}) {
+    // 풀이를 시작한 화면을 기억해 두고, 풀이를 닫으면 그 화면으로 돌아가요 (홈 5분 학습 → 홈, 오답노트 → 오답노트)
+    if (view === 'solve' && this.view !== 'solve') this.solveFrom = { view: this.view, p: this.p, qtab: this.qtab };
     if (view === 'question' && p.tab) this.qtab = p.tab;
     if (view !== this.view) { this.edit = false; this.sheet = null; }
     this.view = view; this.p = p; this.pick = null; this.override = null; this.subjText = ''; this.subjSelf = null;
@@ -1559,7 +1564,7 @@ const V = {
     const tg = Type.groups(), tn = Type.nextGroup(tg);
     const studiedN = Store.all.filter(studied).length;
     return { html: `${this.top('열공노트')}
-      <div class="hello"><div><p class="body-s muted">손해사정사 1차</p><h2 class="title-l">오늘도 한 세트 해볼까요?</h2></div>${dday !== null ? `<span class="dday">${dday > 0 ? 'D-' + dday : dday === 0 ? 'D-DAY' : 'D+' + (-dday)}</span>` : '<button class="chip" data-act="tab" data-v="desk">시험일 설정</button>'}</div>
+      <div class="hello"><div><p class="body-s muted">손해사정사 1차</p><h2 class="title-l">오늘도 한 세트 해볼까요?</h2></div>${dday !== null ? `<span class="dday">${dday > 0 ? 'D-' + dday : dday === 0 ? 'D-DAY' : 'D+' + (-dday)}</span>` : `<button class="chip" data-act="exam-edit" data-v="${Shelf.data.current}">시험일 설정</button>`}</div>
       ${Goal.conflict || Goal.syncError ? `<div class="banner bad">${esc(Goal.status().text)} <button data-act="tab" data-v="desk">확인</button></div>` : ''}
       <section class="card continue"><p class="caption" style="opacity:.85">이어서 학습</p><h3 class="title-m" style="margin:4px 0 2px">${esc(cont.title)}</h3><p class="body-s muted">${esc(cont.sub)}</p><div style="margin-top:12px">${this.bar(cont.p)}</div><button class="btn" data-act="${cont.act}">이어서 학습</button></section>
       ${goalCard}
@@ -1848,7 +1853,7 @@ const V = {
         ${LIVE ? `<div class="row wrap">${Goal.conflict ? '<button class="btn secondary sm" data-act="goal-useserver">서버 기록 불러오기</button>' : ''}${Goal.conflict || Goal.syncError ? '<button class="btn secondary sm" data-act="goal-backup">내 기록 백업</button>' : ''}${!Goal.conflict && (Goal.syncError || !Goal.connected) ? '<button class="btn secondary sm" data-act="goal-retry">다시 시도</button>' : ''}${Goal.connected && !Goal.dirty && !Goal.saving && !Goal.loading && !Goal.conflict ? '<button class="btn secondary sm" data-act="goal-refresh">다른 기기 기록 불러오기</button>' : ''}${Free.planError ? '<button class="btn secondary sm" data-act="plan-retry">위치 저장 재시도</button>' : ''}${Rec.error ? '<button class="btn secondary sm" data-act="rec-retry">기록 저장 재시도</button>' : ''}</div>` : ''}</div>
         <p class="note">목표학습 계획·기록과 다시 풀기 체크는 구글시트에 동기화돼요. 다른 기기에서 먼저 저장했으면 자동 병합하지 않고 백업 후 불러와요.</p></section>
       <section class="section"><h3>기록 초기화</h3><div class="group">
-        <button class="row" data-act="reset-all"><span class="bad-t">모든 기록 초기화</span><span class="caption tert">시험·교재·학습 기록 · 처음 상태로</span></button>
+        <button class="row" data-act="reset-everything"><span class="bad-t">모든 기록 초기화</span><span class="caption tert">시험·교재·학습 기록 · 처음 상태로</span></button>
         <div class="row"><span>과목별 초기화</span><select class="input sm" style="width:auto" data-act-change="reset-subject"><option value="">과목 선택</option>${subs.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
         <button class="row danger-t" data-act="reset-all"><span>전체 과목 학습 기록 초기화</span>${ic('chev')}</button>
         <button class="row danger-t" data-act="goal-reset" ${Goal.plan ? '' : 'disabled'}><span>목표학습 초기화</span>${ic('chev')}</button></div>
@@ -1938,8 +1943,20 @@ function backFromSolve() {
   const r = solveRunner();
   if (r === 'goal') { Goal.pause(); UI.go('question', { tab: 'goal' }); return; }
   if (r === 'side' && Side.s?.theoryKey) { UI.go('theoryGroup', { key: Side.s.theoryKey }); return; }
+  if (backToSolveFrom()) return;
   if (r === 'side') { const k = Side.s?.kind; UI.go(k === 'list' ? 'wrong' : k === 'type' ? 'question' : 'wrong', k === 'type' ? { tab: 'type' } : {}); return; }
   UI.go('question', { tab: 'free' });
+}
+function goBack(def) {
+  const b = UI.backOf?.[UI.view]; if (UI.backOf) delete UI.backOf[UI.view];
+  const ok = b && b !== 'solve' && b !== UI.view && (V[b] || b === 'home');
+  if (ok && b === 'question') UI.go('question', { tab: UI.qtab }); else UI.go(ok ? b : def);
+}
+function backToSolveFrom() {
+  const f = UI.solveFrom; UI.solveFrom = null;
+  if (!f || !f.view || f.view === 'solve' || f.view === 'goalSettings') return false;
+  if (f.view === 'question') { UI.qtab = f.qtab; UI.go('question', { ...f.p, tab: f.qtab }); } else UI.go(f.view, f.p);
+  return true;
 }
 function quickSet(kind, sub = ALL) {
   const base = kind === 'wrong' ? Store.all.filter(isWrong).sort((a, b) => hist(b).wrong - hist(a).wrong || ordered(a, b)) : kind === 'flag' ? Store.all.filter(q => getFlag(q.id)).sort(ordered) : Store.all.filter(q => hist(q).bookmark).sort(ordered);
@@ -1972,7 +1989,7 @@ function draftFromFree() { UI.draft = { ...clone(Free.applied), subject: Free.su
 function toggleIn(arr, v) { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); }
 
 const ACT = {
-  tab: v => { if (v === 'question') { UI.qtab = 'mine'; UI.go('question'); } else UI.go(v); },
+  tab: v => { UI.slAdd = false; if (v === 'question') { UI.qtab = 'mine'; UI.go('question'); } else UI.go(v); },
   qtab: v => { UI.qtab = v; if (v === 'goal' && Goal.plan && Goal.mode !== 'goal') Goal.setMode('goal'); if (v === 'free' && Goal.mode !== 'free') Goal.setMode('free'); UI.go('question', { tab: v }); },
   reload: () => location.reload(),
   'reset-local': () => UI.confirm('이 기기 임시 데이터를 지울까요?', '이 브라우저에 저장된 학습 위치·목표학습 임시본만 지워요. 구글시트의 학습 기록과 목표학습 기록은 그대로이고 다시 불러와요.', '지우고 다시 열기', () => { [CFG.keys.plan, CFG.keys.prefs].forEach(k => localStorage.removeItem(k)); location.reload(); }, false),
@@ -2037,7 +2054,7 @@ const ACT = {
   'retry-wrong': () => { Free.reviewSet(UI.retryChange); UI.go('solve', { runner: 'free' }); },
   'prev-set': () => { Free.visitSet(Free.setIndex - 1); UI.go('solve', { runner: 'free' }); },
   'next-set': () => { Free.visitSet(Free.setIndex + 1); UI.go('solve', { runner: 'free' }); },
-  'side-close': () => { const k = Side.s?.kind; Side.end(); UI.go(k === 'type' ? 'question' : 'wrong', k === 'type' ? { tab: 'type' } : {}); },
+  'side-close': () => { const k = Side.s?.kind, th = Side.s?.theoryKey; Side.end(); if (th) { UI.go('theoryGroup', { key: th }); return; } if (backToSolveFrom()) return; UI.go(k === 'type' ? 'question' : 'wrong', k === 'type' ? { tab: 'type' } : {}); },
   'side-retry': () => Side.retryWrong(UI.retryChange),
   wtab: v => { UI.wtab = v; UI.wsub = ALL; UI.edit = false; UI.p = {}; },
   wsub: v => { UI.wsub = v; },
@@ -2055,7 +2072,7 @@ const ACT = {
   'goal-refresh': () => { if (!Goal.dirty && !Goal.saving) Goal.pull(); },
   'reset-all': () => UI.confirm('전체 과목 기록을 초기화할까요?', '전체 과목의 누적 회독·정답·오답·연속 정답 기록을 지워요. 중요문제 표시는 남아요. 되돌릴 수 없어요.', '초기화', () => Free.reset('*')),
   'goal-reset': () => UI.confirm('목표학습을 초기화할까요?', '목표학습 계획과 목표학습 기록만 지워요. 자율학습 기록과 다시 풀기 체크는 남아요.', '초기화', () => { Goal.resetGoal(); UI.render(); }),
-  'goal-cancel': () => UI.go(Goal.plan ? 'question' : 'desk', Goal.plan ? { tab: 'goal' } : {}),
+  'goal-cancel': () => { if (!Goal.plan && UI.slAdd) UI.go('slAddPage'); else UI.go(Goal.plan ? 'question' : 'desk', Goal.plan ? { tab: 'goal' } : {}); },
   gset: (v, el) => { const c = UI.gdraft; c[el.dataset.k] = v; },
   gsub: v => toggleIn(UI.gdraft.subjects, v),
   gweek: v => { toggleIn(UI.gdraft.week, Number(v)); UI.gdraft.week.sort(); },
@@ -2131,8 +2148,12 @@ const coverHtml = (b, cls = '', src = Covers.get(b.id)) => src
 const SV = {
   emptyExam() {
     const e = Shelf.exam();
+    // 첫 실행에서 '건너뛰기'로 시험을 안 고른 경우: 시험부터 고르게 안내
+    if (!e.name) return { html: `${this.top('열공노트')}
+      <div class="card state" style="padding:32px 16px;margin-top:16px"><b>준비할 시험을 먼저 골라 주세요</b><p class="body-s" style="margin:6px 0 16px">시험을 고르면 열공노트 교재가 있는 경우 바로 추가돼요.</p>
+      <button class="btn primary" data-act="ob-reopen">시험 고르기</button></div>` };
     return { html: `${this.top('열공노트')}
-      <div class="hello"><div><button class="exam-switch" data-act="exam-pick">${esc(e.name)}${ic('down')}</button><h2 class="title-l">교재를 먼저 추가해 주세요</h2></div></div>
+      <div class="hello"><div><button class="exam-switch" data-act="sheet-open" data-v="exam">${esc(e.name)}${ic('down')}</button><h2 class="title-l">교재를 먼저 추가해 주세요</h2></div></div>
       <div class="card state" style="padding:32px 16px"><b>이 시험에 학습할 교재가 없어요</b><p class="body-s" style="margin:6px 0 16px">책장에서 교재를 추가하거나, 학습할 교재를 골라 주세요.</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" data-act="sheet-open" data-v="addbook">교재 추가</button><button class="btn secondary" data-act="sheet-open" data-v="study">학습할 교재 고르기</button></div></div>` };
   },
@@ -2145,7 +2166,7 @@ const SV = {
   deskSection() {
     const e = Shelf.exam(), bs = Shelf.booksOf(), st = Shelf.studyIds();
     return `<section class="section"><h3>시험 · 교재</h3><div class="group">
-      <button class="row" data-act="sheet-open" data-v="exam"><span>지금 공부하는 시험</span><span class="brand-t" style="display:flex;align-items:center">${esc(e.name)} ${ic('chev', 'tert')}</span></button>
+      <button class="row" ${e.name ? 'data-act="sheet-open" data-v="exam"' : 'data-act="ob-reopen"'}><span>지금 공부하는 시험</span><span class="brand-t" style="display:flex;align-items:center">${e.name ? esc(e.name) : '시험 고르기'} ${ic('chev', 'tert')}</span></button>
       <button class="row" data-act="sheet-open" data-v="study"><span>학습할 교재</span><span class="muted body-s" style="display:flex;align-items:center">${bs.length ? (st.length === bs.length ? `전체 ${bs.length}권` : `${st.length} / ${bs.length}권`) : '교재 없음'} ${ic('chev', 'tert')}</span></button>
       <label class="row"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate)}" data-act-change="exam"></label>
       <button class="row" data-act="go" data-v="examManage"><span>시험 관리</span><span class="muted body-s" style="display:flex;align-items:center">시험 ${Shelf.data.exams.length}개 · 과목·교재 구성 ${ic('chev', 'tert')}</span></button>
@@ -2320,7 +2341,7 @@ function saveFile(name, blobOrUrl) {
 Object.assign(TAB_OF, { examManage: 'desk', shelf: 'desk', storeView: 'desk', driveView: 'desk', phoneImport: 'desk' });
 const examFields = () => ({ name: $('ex-name').value.trim(), examDate: $('ex-date').value, subjects: [...new Set($('ex-subs').value.split(/[,，、]/).map(s => s.trim()).filter(Boolean))] });
 Object.assign(ACT, {
-  go: v => { UI.sheet = null; if ((v === 'phoneImport' || v === 'driveView') && UI.view !== v) UI.imp = null; if (v === 'storeView' && Catalog.error) Catalog.error = ''; UI.go(v); },
+  go: v => { if (UI.view !== v) (UI.backOf || (UI.backOf = {}))[v] = UI.view; UI.sheet = null; if ((v === 'phoneImport' || v === 'driveView') && UI.view !== v) UI.imp = null; if (v === 'storeView' && Catalog.error) Catalog.error = ''; UI.go(v); },
   'go-drive-list': () => { UI.imp = UI.imp ? { from: 'drive', url: UI.imp.url } : null; UI.render(); },
   'sheet-read': async () => {
     const url = $('sheet-url')?.value.trim() || '';
@@ -2334,12 +2355,13 @@ Object.assign(ACT, {
     try { Object.assign(UI.imp, Importer.text(raw)); if (!UI.imp.ok.length) UI.imp.error = '인식된 문제가 없어요. 제목 줄(과목·문제·보기1~4·정답)도 같이 복사해 주세요.'; }
     catch (e) { Object.assign(UI.imp, { ok: null, errors: [], error: e.message }); }
   },
-  'go-desk': () => UI.go('desk'),
-  'go-shelf': () => UI.go('shelf'),
+  // 뒤로: 이 화면을 연 곳으로 (홈에서 연 책장 → 홈, 첫 실행 안내에서 연 교재 받기 → 안내 화면). 모르면 기본 화면
+  'go-desk': () => goBack('desk'),
+  'go-shelf': () => goBack('shelf'),
   'sheet-open': v => { UI.sheet = { type: v }; },
   'exam-pick-one': v => { UI.sheet.pick = v; },
   'exam-use': v => { if (v === Shelf.data.current) { UI.sheet = null; return; } Shelf.data.current = v; Shelf.commit(`${Shelf.exam(v).name}(으)로 바꿨어요`); },
-  'exam-open': v => { UI.openExam = UI.openExam === v ? '-' : v; },
+  'exam-open': v => { UI.openExam = (UI.openExam || Shelf.data.current) === v ? '-' : v; }, // 처음 펼쳐진 지금 시험도 한 번에 접히게
   'exam-edit': v => { UI.sheet = { type: 'examEdit', id: v || '' }; },
   'exam-save': v => {
     const f = examFields(); if (!f.name) { UI.toast('시험 이름을 적어 주세요'); return; }
@@ -2448,7 +2470,7 @@ const SL = {
   meta(id, ex) { return this.list(ex).find(c => c.id === id) || {}; },
   upsert(card, ex = Shelf.data.current) {
     const list = this.list(ex), old = list.find(c => c.id === card.id) || {};
-    const out = [{ ...old, ...card, star: card.star ?? !!old.star, rename: old.rename || '' }, ...list.filter(c => c.id !== card.id)];
+    const out = [{ ...old, ...card, star: card.star ?? old.star ?? (card.id === 'free' || card.id === 'goal'), rename: old.rename || '' }, ...list.filter(c => c.id !== card.id)];
     let n = 0; this.save(out.filter(c => c.star || ++n <= this.MAX), ex);
   },
   keepSide() { const s = Free.v4.side; if (s && s.ids?.length) this.upsert({ id: this.sideId(s), kind: 'side', title: s.label || '바로 풀기', at: LastRun.at('side') || Date.now(), snap: JSON.parse(JSON.stringify(s)) }); },
@@ -2561,7 +2583,7 @@ V.slAddPage = function () {
   const a = UI.addDraft || (UI.addDraft = { ex: Shelf.data.current, sub: ALL, books: null, kind: 'free' });
   const e = Shelf.exam(a.ex) || Shelf.exam(), bs = Shelf.booksOf(e.id), sel = new Set(a.books || (a.ex === Shelf.data.current ? Shelf.studyIds() : bs.map(b => b.id)));
   const subs = [...new Set(bs.filter(b => sel.has(b.id)).flatMap(b => b.subjects))].filter(x => !e.subjects.length || e.subjects.includes(x));
-  const step = (n, t, body) => `<section class="section"><h3><span class="step-n">${n}</span>${t}</h3>${body}</section>`;
+  const step = (n, t, body) => `<section class="section"><h3><span><span class="step-n">${n}</span>${t}</span></h3>${body}</section>`;
   return { html: `${this.top('학습카드 추가', { back: 'sl-back', sync: false })}
     ${step(1, '시험', `<div class="chips">${Shelf.data.exams.map(x => `<button class="chip ${x.id === e.id ? 'on' : ''}" data-act="add-ex" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>`)}
     ${step(2, '교재', bs.length ? bs.map(b => `<button class="pick-row ${sel.has(b.id) ? 'on' : ''}" data-act="add-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span></button>`).join('') : '<p class="note">이 시험에 교재가 없어요. 책장에서 교재를 추가해 주세요.</p>')}
@@ -2831,7 +2853,7 @@ Object.assign(ACT, {
   // 풀이 중 닫기: 끝나기 전이면 한 번 확인 (기록·위치는 저장돼요)
   'solve-close': () => { const x = V.ctx(); if (x && !(x.done && x.pos === x.total - 1) && (x.pos > 0 || x.done)) UI.confirm('학습을 멈출까요?', '여기까지 푼 기록과 위치는 저장돼요. 홈의 이어서 학습에서 이 문제부터 다시 풀 수 있어요.', '나가기', () => backFromSolve(), false); else backFromSolve(); },
   // 모든 기록 초기화: 서버(또는 내 드라이브) 학습 기록에 '전체 초기화' 줄을 남기고, 이 기기의 열공노트 데이터를 지운 뒤 처음 화면으로
-  'reset-all': () => UI.confirm('모든 기록을 지울까요?', '푼 기록·오답·회독·학습카드·목표학습·시험·책장 교재를 모두 지우고 처음 설치한 상태로 돌아가요. 서버 연결 주소와 구글 로그인만 남아요. 되돌릴 수 없어요.', '모두 지우기', () => {
+  'reset-everything': () => UI.confirm('모든 기록을 지울까요?', '푼 기록·오답·회독·학습카드·목표학습·시험·책장 교재를 모두 지우고 처음 설치한 상태로 돌아가요. 서버 연결 주소와 구글 로그인만 남아요. 되돌릴 수 없어요.', '모두 지우기', () => {
     const wipe = async () => {
       try { if (window.YG_APP) await Promise.race([window.YG_APP.flush(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {} // 초기화 기록을 서버로 먼저 보내요
       const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue']; // 못 보낸 기록은 다음 연결 때 전송
@@ -2860,6 +2882,7 @@ Object.assign(ACT, {
   'ob-exam': v => { if (v !== Shelf.data.current) { Shelf.data.current = v; Shelf.commit(); } },
   'ob-next': () => { Onboard.step = Math.min(2, Onboard.step + 1); },
   'ob-skip': () => { Onboard.done(); },
+  'ob-reopen': () => { store(ONBOARD_KEY, false); Onboard.step = 0; UI.ob = null; UI.sheet = null; UI.go('home'); },
   'ob-start': () => { Onboard.done(); Quick5.start(); }
 });
 NO_RENDER.add('quick5'); NO_RENDER.add('sl-go'); NO_RENDER.add('sl-save'); NO_RENDER.add('sl-save-start'); NO_RENDER.add('sl-add-open'); NO_RENDER.add('add-next'); NO_RENDER.add('sl-back'); NO_RENDER.add('ob-start'); NO_RENDER.add('ob-exam-go'); NO_RENDER.add('theory-open'); NO_RENDER.add('theory-back'); NO_RENDER.add('theory-solve'); NO_RENDER.add('type-quick');
