@@ -31,7 +31,8 @@ function acceptedAnswers_(raw,n){n=n||4;const parts=String(raw).trim().replace(/
 function shapeQuestion_(id,opts,raw,exps){opts=opts.map(x=>String(x??'').trim());while(opts.length&&!opts[opts.length-1])opts.pop();
   if(!opts.length){const texts=String(raw??'').split(/\s*(?:\||\n)\s*/).map(x=>x.trim()).filter(Boolean);if(!texts.length)throw Error('주관식 정답 없음: '+id);return {type:'subjective',options:[],answer:1,acceptedAnswers:[1],answerTexts:texts,explanations:[]};}
   if(opts.length<2||opts.some(x=>!x))throw Error('보기 오류(빈칸 없이 2~5개): '+id);const acc=acceptedAnswers_(raw,opts.length);return {options:opts,answer:acc[0],acceptedAnswers:acc,explanations:opts.map((_,i)=>String(exps[i]??''))};}
-function getQuestions(){const sh=database_().getSheetByName('Questions');const [h,...rows]=sh.getDataRange().getValues(),ix=Object.fromEntries(h.map((k,i)=>[String(k).trim(),i]));const seeds=new Map(seedQuestions_().map(q=>[q.id,q])),seen=new Set();return rows.filter(r=>r[ix.id]!=='').map(r=>{const s=k=>String(r[ix[k]]??''),seed=seeds.get(s('id'));function parsed(k,fallback){const v=s(k);if(!v)return fallback;try{return JSON.parse(v);}catch(e){throw Error('JSON 형식 오류: '+s('id')+' / '+k);}}const q={id:s('id'),subject:s('subject'),year:Number(s('year')),exam:Number(s('exam')),number:Number(s('number')),topic:s('topic')||seed?.topic||'',categoryLarge:s('categoryLarge')||seed?.categoryLarge||'미분류',categoryMiddle:s('categoryMiddle')||seed?.categoryMiddle||'미분류',question:s('question'),...shapeQuestion_(s('id'),[1,2,3,4,5].map(n=>s('option'+n)),s('answer'),[1,2,3,4,5].map(n=>s('explanation'+n)||seed?.explanations?.[n-1]||'')),reference:s('reference')||seed?.reference||'',source:s('source'),explanationText:s('explanationText')||seed?.explanationText||'',summary:String((ix.summary!=null?r[ix.summary]:ix['핵심정리']!=null?r[ix['핵심정리']]:'')??'').trim()||seed?.summary||'',keywords:parsed('keywords',seed?.keywords||[]),highlights:parsed('highlights',seed?.highlights||{})};if(seen.has(q.id)||!q.subject||!q.question)throw Error('문항 ID/데이터 오류: '+q.id);seen.add(q.id);return q;});}
+function getQuestions(){const ss=database_();return applyNotes_(getQuestionsRaw_(ss),notesRows_(ss));}
+function getQuestionsRaw_(ss){const sh=ss.getSheetByName('Questions');const [h,...rows]=sh.getDataRange().getValues(),ix=Object.fromEntries(h.map((k,i)=>[String(k).trim(),i]));const seeds=new Map(seedQuestions_().map(q=>[q.id,q])),seen=new Set();return rows.filter(r=>r[ix.id]!=='').map(r=>{const s=k=>String(r[ix[k]]??''),seed=seeds.get(s('id'));function parsed(k,fallback){const v=s(k);if(!v)return fallback;try{return JSON.parse(v);}catch(e){throw Error('JSON 형식 오류: '+s('id')+' / '+k);}}const q={id:s('id'),subject:s('subject'),year:Number(s('year')),exam:Number(s('exam')),number:Number(s('number')),topic:s('topic')||seed?.topic||'',categoryLarge:s('categoryLarge')||seed?.categoryLarge||'미분류',categoryMiddle:s('categoryMiddle')||seed?.categoryMiddle||'미분류',question:s('question'),...shapeQuestion_(s('id'),[1,2,3,4,5].map(n=>s('option'+n)),s('answer'),[1,2,3,4,5].map(n=>s('explanation'+n)||seed?.explanations?.[n-1]||'')),reference:s('reference')||seed?.reference||'',source:s('source'),explanationText:s('explanationText')||seed?.explanationText||'',summary:String((ix.summary!=null?r[ix.summary]:ix['핵심정리']!=null?r[ix['핵심정리']]:'')??'').trim()||seed?.summary||'',keywords:parsed('keywords',seed?.keywords||[]),highlights:parsed('highlights',seed?.highlights||{})};if(seen.has(q.id)||!q.subject||!q.question)throw Error('문항 ID/데이터 오류: '+q.id);seen.add(q.id);return q;});}
 function empty_(){return {read:0,correct:0,wrong:0,unanswered:0,streak:0,bookmark:false,legacy:false};}
 function summarize_(rows){const history=Object.create(null),seen=new Set();for(const r of rows){const [eid,ts,id,subject,action]=r;if(!eid||seen.has(String(eid)))continue;seen.add(String(eid));if(action==='reset'){for(const k of Object.keys(history))if(subject==='*'||history[k].subject===subject){const h=history[k];if(h.bookmark)history[k]={...empty_(),subject:h.subject,bookmark:true};else delete history[k];}continue;}const h=history[id]||(history[id]={...empty_(),subject});if(action==='read')h.read++;else if(action==='correct'){h.correct++;h.streak++;}else if(action==='wrong'||action==='unanswered'){h.wrong++;h.streak=0;if(action==='unanswered')h.unanswered++;}else if(action==='bookmark_on')h.bookmark=true;else if(action==='bookmark_off')h.bookmark=false;else if(action==='legacy')h.legacy=true;}return history;}
 function getStudyData(legacyIds){return lock_(()=>{const ss=database_(),sh=historySheet_(ss),questions=getQuestions(),map=new Map(questions.map(q=>[q.id,q])),rows=sh.getDataRange().getValues().slice(1),seen=new Set(rows.map(r=>String(r[0])));for(const id of Array.isArray(legacyIds)?legacyIds:[]){const q=map.get(String(id)),eid='legacy-v1:'+id;if(q&&!seen.has(eid)){const r=[eid,new Date(),q.id,q.subject,'legacy'];sh.appendRow(r);rows.push(r);seen.add(eid);}}return {questions,history:summarize_(rows),plan:loadStudyPlan_()};});}
@@ -1027,10 +1028,36 @@ function coverData_(file) {
     return 'data:' + (/^image\//.test(type) ? type : 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
   }) || '';
 }
+// V4.14 핵심정리 탭: 이름이 '핵심정리'인 탭에 유형별 정리를 적어요. 열: 대분류 | 중분류 | 유형 | 핵심정리 (대·중분류는 선택)
+//   한 유형에 여러 줄을 적어도 되고, 이론학습에는 이 탭에 적은 순서대로 나와요. 문제는 '유형' 이름으로 찾아요.
+//   교재 파일(문제 탭 · 핵심정리 탭 · 교재정보 탭)과 문제은행 DB 시트(Questions 옆에 '핵심정리' 탭) 모두 같아요.
+function notesTab_(ss) { return ss.getSheets().find(t => String(t.getName()).trim() === '핵심정리') || null; }
+function notesRows_(ss) {
+  const t = notesTab_(ss); if (!t || t.getLastRow() < 2 || !t.getLastColumn()) return [];
+  return t.getRange(1, 1, Math.min(t.getLastRow(), 3001), t.getLastColumn()).getDisplayValues().filter((r, i) => i === 0 || r.some(x => String(x).trim()));
+}
+// 표 → [{large, middle, topic, text}] (앱의 Importer.notes와 같은 규칙)
+function notesList_(rows) {
+  if (!rows || rows.length < 2) return [];
+  const h = rows[0].map(x => String(x).trim().toLowerCase()), f = names => h.findIndex(x => names.includes(x));
+  const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']);
+  if (T < 0 || X < 0) return [];
+  return rows.slice(1).map(r => ({ large: L < 0 ? '' : String(r[L]).trim(), middle: M < 0 ? '' : String(r[M]).trim(), topic: String(r[T]).trim(), text: String(r[X]).trim() })).filter(n => n.topic && n.text);
+}
+function applyNotes_(qs, rows) {
+  const notes = notesList_(rows); if (!notes.length) return qs;
+  for (const q of qs) {
+    const hit = notes.map((n, i) => [n, i]).filter(([n]) => n.topic === String(q.topic || '').trim() && (!n.middle || n.middle === q.categoryMiddle) && (!n.large || n.large === q.categoryLarge));
+    if (hit.length) { q.summary = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
+  }
+  return qs;
+}
+// 교재정보 탭: 이름이 '교재정보'인 탭 (없으면 두 번째 탭, 단 핵심정리 탭은 제외)
+function infoTab_(ss) { const all = ss.getSheets(); return all.find(t => String(t.getName()).trim() === '교재정보') || (all[1] && all[1] !== notesTab_(ss) ? all[1] : null); }
 // 두 번째 탭(교재정보) 읽기: { 요약, 제목 }. A열 항목 이름이 없으면 적힌 글 전체가 요약.
 const INFO_KEYS_ = { 요약: 'desc', 설명: 'desc', 소개: 'desc', summary: 'desc', 제목: 'title', title: 'title', 시험: 'exam', 시험명: 'exam', exam: 'exam', 분류: 'category', category: 'category' }; // 시험: 앱 첫 화면 '어떤 시험?'에서 이 시험을 고르면 이 교재가 자동으로 추가돼요 (여러 개는 쉼표로)
 function bookInfo_(ss) {
-  const tab = ss.getSheets()[1]; if (!tab || tab.getLastRow() < 1) return {};
+  const tab = infoTab_(ss); if (!tab || tab.getLastRow() < 1) return {};
   const v = tab.getRange(1, 1, Math.min(tab.getLastRow(), 30), Math.min(Math.max(tab.getLastColumn(), 1), 2)).getDisplayValues(), info = {};
   for (const r of v) { const k = INFO_KEYS_[String(r[0]).trim().toLowerCase()] || INFO_KEYS_[String(r[0]).trim()]; if (k && String(r[1] || '').trim()) info[k] = String(r[1]).trim(); }
   if (!Object.keys(info).length) { const t = v.map(r => String(r[0]).trim()).filter(Boolean).filter(x => x !== '항목').join('\n'); if (t) info.desc = t; }
@@ -1065,18 +1092,18 @@ function getBookV4(id) {
     const b = folderBooks_().find(x => x.id === id);
     if (!b) throw Error('교재를 찾을 수 없어요. 교재 폴더에서 옮겨졌거나 숨겨졌을 수 있어요.');
     const ss = SpreadsheetApp.openById(b.file.getId()), info = bookInfo_(ss);
-    return JSON.stringify({ id, title: info.title || b.title, desc: info.desc || '', ver: folderBookVer_(b), cover: coverData_(b.cover), rows: tabRows_(ss.getSheets()[0]) });
+    return JSON.stringify({ id, title: info.title || b.title, desc: info.desc || '', ver: folderBookVer_(b), cover: coverData_(b.cover), rows: tabRows_(ss.getSheets()[0]), notes: notesRows_(ss) });
   }
   const b = catalogRows_().find(x => 'ygn-' + x.id === id);
   if (!b) throw Error('교재를 찾을 수 없어요: ' + id);
-  const rows = tabRows_(openTab_(b.sheet));
-  return JSON.stringify({ id: 'ygn-' + b.id, title: b.title || b.id, ver: rowsVersion_(rows), rows });
+  const sh = openTab_(b.sheet), rows = tabRows_(sh);
+  return JSON.stringify({ id: 'ygn-' + b.id, title: b.title || b.id, ver: rowsVersion_(rows), rows, notes: sh.getParent().getId() === database_().getId() ? [] : notesRows_(sh.getParent()) });
 }
 // 앱의 '구글 시트에서 가져오기': 서버 실행 계정이 열 수 있는 시트만 읽습니다.
 function importSheetV4(url) {
   if (!/\/d\/[\w-]{20,}/.test(String(url))) throw Error('구글 시트 주소를 확인해 주세요.');
   const sh = openTab_(url), file = sh.getParent(), many = file.getSheets().length > 1;
-  return JSON.stringify({ title: file.getName() + (many ? ' · ' + sh.getName() : ''), rows: tabRows_(sh) });
+  return JSON.stringify({ title: file.getName() + (many ? ' · ' + sh.getName() : ''), rows: tabRows_(sh), notes: notesRows_(file) });
 }
 
 const APP_API_ = {

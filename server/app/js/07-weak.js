@@ -3,7 +3,7 @@
    - 범위: 그 학습카드의 교재 (모든 학습은 학습카드에서 시작 · 2026-12-17 결정). 핵심정리가 있는 교재일 때만 버튼이 보여요
    - 순서: 최근 3번 오답률이 높은 유형부터 → 나머지는 교재 유형 순서 (기록이 없으면 교재 순서 그대로)
    - 위치 저장: 다시 열면 지난번에 본 유형의 다음 유형부터
-   핵심정리는 문제마다 DB '핵심정리' 칸. 같은 글은 한 번만, 교재 순서대로 보여요. */
+   핵심정리는 교재 파일의 '핵심정리' 탭(유형별, Importer.applyNotes). 예전 문제별 '핵심정리' 칸도 읽어요. 같은 글은 한 번만 보여요. */
 const Weak = {
   scope(id) {
     const c = Cards.get(id) || Cards.last();
@@ -15,7 +15,9 @@ const Weak = {
   list(sc = this.scope()) {
     const gs = Type.of(sc.qs).filter(g => g.qs.some(q => q.summary));
     const w = new Map(gs.map(g => [g.key, Attempts.wrongRate(g.qs, Cram.RECENT)]));
-    return gs.map(g => ({ ...g, weak: w.get(g.key) })).sort((a, b) => ((b.weak || 0) - (a.weak || 0)) || a.index - b.index);
+    // 같은 오답률이면 핵심정리 탭에 적은 순서 → 교재 문제 순서
+    const no = g => Math.min(...g.qs.map(q => q.noteOrder ?? Infinity));
+    return gs.map(g => ({ ...g, weak: w.get(g.key), no: no(g) })).sort((a, b) => ((b.weak || 0) - (a.weak || 0)) || (a.no - b.no) || a.index - b.index);
   },
   // 같은 핵심정리 글은 한 번만 (교재 순서)
   notes(g) { const seen = new Set(); return g.qs.map(q => String(q.summary || '').trim()).filter(t => t && !seen.has(t) && seen.add(t)); },
