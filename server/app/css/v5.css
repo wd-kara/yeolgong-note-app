@@ -1,0 +1,89 @@
+/* ═══ V4.14 학습카드 개편 (홈 · 학습 탭 · 학습카드 추가 · 벼락치기 · 5분 취약유형 · 해설 2단) ═══
+   디자인 다듬기는 Figma 작업 때 한 번에. 여기는 동작에 필요한 최소 모양이에요. */
+/* 글자 크기 (내 책상 > 화면): 화면 전체 비율로 키워요 */
+:root[data-fs=s] :is(#app,#cta,#sheet){zoom:.92}:root[data-fs=l] :is(#app,#cta,#sheet){zoom:1.1}:root[data-fs=xl] :is(#app,#cta,#sheet){zoom:1.22}
+/* 집중 모드: 광고·배지 숨김 */
+:root[data-calm="1"] .calm-hide,:root[data-calm="1"] .badge,:root[data-calm="1"] .plus-badge{display:none!important}
+/* 홈 */
+.topline{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
+.topline>*{background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:10px 12px;display:flex;flex-direction:column;text-align:left;color:inherit}
+.topline small{font-size:12px;color:var(--color-text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.topline b{font-size:18px}
+.topline button b{color:var(--color-brand-default)}
+.ad-banner{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px dashed var(--color-border-default);border-radius:var(--radius-md);padding:12px;margin-bottom:12px;background:var(--color-bg-subtle)}
+.big-act{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px}
+.big-act .grow{display:flex;flex-direction:column}
+.ico-box.hot{background:var(--color-feedback-wrong-subtle);color:var(--color-feedback-wrong)}
+.home-empty{padding:36px 16px;margin-top:24px;text-align:center}
+/* 학습 탭 카드 목록 */
+.top-links{display:flex;gap:4px;margin-left:auto}.top-links .link{padding:0 6px}
+.sort-row{margin:12px 0 8px;gap:8px}
+.lc{padding:14px 16px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.lc.starred{border-color:var(--color-brand-default)}
+.lc-top{display:flex;align-items:flex-start;gap:2px}.lc-top .tags{flex:1;display:flex;flex-wrap:wrap;gap:4px}
+.lc .tag{font-size:11px;padding:2px 7px;background:var(--color-bg-subtle);color:var(--color-text-secondary)}.lc .tag.ex{background:var(--color-brand-subtle);color:var(--color-brand-default)}.lc .tag.sub{background:transparent;border:1px solid var(--color-border-default)}
+.lc-main{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;padding:0;background:none;border:0;color:inherit}
+.lc-foot{gap:8px}
+.icon-btn.star.on{color:var(--color-feedback-important)}
+.sl-empty{padding:36px 16px;margin-top:16px;text-align:center}
+/* 학습카드 추가 */
+.form-step h3{margin-bottom:8px}
+.inline-date,.exam-date{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 4px 0}
+.exam-date{padding:10px 16px}
+.pick-row.rec{cursor:default}
+.dday.sm{font-size:11px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+/* 해설 2단: 핵심정리 · 상세해설 (내용 없으면 칸째 숨김) */
+.xp{border:1px solid var(--color-border-default);border-radius:var(--radius-md);background:var(--color-bg-surface);margin-top:var(--space-8);padding:12px 16px}
+.xp h4{margin:0 0 6px;font-size:14px}.xp-sum{border-color:var(--color-brand-default);background:var(--color-brand-subtle)}.xp-sum h4{color:var(--color-brand-default)}
+.xp .in{font-size:15px;line-height:23px}
+/* 5분 취약유형 이론학습 */
+.th-read{padding:16px}.th-read h2{margin:2px 0 10px}
+.th-note{padding:10px 0;border-top:1px solid var(--color-border-default);line-height:24px}.th-note:first-of-type{border-top:0}
+.th-foot{padding:14px 16px}
+/* 벼락치기 결과 */
+.cram-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--color-border-default)}.cram-row:last-child{border-bottom:0}
+.cram-row .grow{display:flex;flex-direction:column}.cram-row .mk{width:20px;text-align:center;font-weight:700}
+.cram-row.ok .mk{color:var(--color-feedback-correct)}.cram-row.bad .mk{color:var(--color-feedback-wrong)}
+.avatar.sm{width:36px;height:36px;margin-right:8px}
+/* 내 책상 계정 칸 · 이용 기간 · 쿠폰함 · 요금제 · 고객센터 (V4.14) */
+.pass-box{background:var(--color-brand-subtle,#EEF3FF);border-radius:var(--radius-md);padding:14px;margin:4px 12px 10px}
+.pass-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.pass-head em,.pass-hero em{font-style:normal;color:var(--color-brand-default);font-size:22px;font-weight:800}
+.pass-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pass-acts button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:1px solid var(--color-border-default);border-radius:var(--radius-md);background:var(--color-bg-surface);font-size:13px;color:var(--color-text-primary)}
+.pass-acts svg{color:var(--color-brand-default)}
+.cnt{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--color-brand-default);color:#fff;font-size:11px;padding:0 4px}
+.row.invite .btn.share,.card .btn.share{background:#FFE14D;color:#222;border:0;padding:6px 14px;border-radius:999px;font-weight:700}
+.pass-hero{background:linear-gradient(135deg,#2F5BEA,#4C7BF3);color:#fff;border-radius:var(--radius-lg,16px);padding:18px;margin:8px 0 4px;display:flex;flex-direction:column;gap:8px}
+.pass-hero em{color:#fff;font-size:34px}.pass-hero .bar{background:rgba(255,255,255,.35)}.pass-hero .bar i{background:#fff}
+.pass-hero>.caption{display:flex;justify-content:space-between;opacity:.9}
+.brand-t{color:var(--color-brand-default);font-weight:700;white-space:nowrap}.warn-t{color:#E58A00;font-weight:700}.good-t{color:#1E9E5A}
+.ico-box.ad{background:#FFF3DF;color:#E58A00}
+.ad-reward{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:12px;margin-bottom:10px}
+.ad-reward .grow,.ad-event .grow{display:flex;flex-direction:column}.ad-reward .get,.ad-event .btn.get{background:#F5A524;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-weight:700}
+.ad-event{display:flex;align-items:center;gap:12px;margin:12px 0}.ev-tag{align-self:flex-start;font-size:11px;color:#B86E00;background:#FFF3DF;border-radius:6px;padding:1px 6px;margin-bottom:2px}
+.cp-reg{display:flex;gap:8px;margin:10px 0}.cp-reg .input{flex:1}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px}.sec-head em{font-style:normal;color:var(--color-brand-default)}
+.cp{display:flex;align-items:center;gap:12px;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:12px 12px 12px 0;margin-bottom:8px;overflow:hidden}
+.cp .grow{display:flex;flex-direction:column}.cp-days{width:76px;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--color-brand-subtle,#EEF3FF);border-right:2px dashed var(--color-border-default);margin:-12px 0}
+.cp-days b{font-size:20px;color:var(--color-brand-default)}.cp-days span{font-size:11px;color:var(--color-brand-default)}
+.cp.off{opacity:.55}.cp.off .cp-days{background:var(--color-bg-subtle)}.cp.off .cp-days b,.cp.off .cp-days span{color:var(--color-text-tertiary)}
+.cp-cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
+.cp-cmp>div{background:var(--color-bg-subtle);border-radius:var(--radius-md);padding:12px 6px;display:flex;flex-direction:column}.cp-cmp>div.on{background:var(--color-brand-subtle,#EEF3FF);color:var(--color-brand-default)}.cp-cmp b{font-size:26px}
+.warn-box{background:#FFF7E6;color:#8A5A00;border-radius:var(--radius-md);padding:10px 12px;font-size:13px;margin-top:12px}
+.price-tbl{padding:6px 12px;margin-top:12px}.pt-row{display:grid;grid-template-columns:1fr 84px 60px;align-items:center;padding:10px 0;border-top:1px solid var(--color-border-default);text-align:center}.pt-row>span:first-child{text-align:left}.pt-row.head{border-top:0;font-weight:700}
+.pick-row.price .r{display:flex;flex-direction:column;align-items:flex-end}.pick-row.price .radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--color-border-default);flex:none}.pick-row.price.on .radio{border:6px solid var(--color-brand-default)}
+.guide-step{display:flex;gap:12px;margin-bottom:8px}.guide-step .num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--color-brand-default);color:#fff;display:grid;place-items:center;font-weight:700}
+.faq details{display:block}.faq summary{cursor:pointer;padding:2px 0}.faq details p{margin:8px 0 2px}
+.chip.report-q{margin-left:auto;background:transparent;border:1px solid var(--color-border-default);color:var(--color-text-tertiary)}
+/* 학습카드 버튼 3개 · 홈 큰 카드 · 이번 주 · 바로가기 (V4.14) */
+.card-acts{display:flex;gap:6px;margin-top:4px}.card-acts .ca{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 6px;border-radius:var(--radius-md);border:1px solid var(--color-border-default);background:var(--color-bg-surface);color:var(--color-text-primary);font-size:13px;min-width:0}
+.card-acts .ca b{font-weight:700;white-space:nowrap}.card-acts .ca svg{flex:none;width:16px;height:16px}
+.card-acts .ca.main{background:var(--color-brand-default);border-color:var(--color-brand-default);color:#fff}.card-acts .ca.hot svg{color:#E5484D}.card-acts .ca.th svg{color:#1E9E5A}
+.card-acts.big{flex-direction:column;gap:8px;margin-top:14px}.card-acts.big .ca{justify-content:flex-start;padding:12px 14px;gap:12px;text-align:left}
+.card-acts.big .ca>span{display:flex;flex-direction:column}.card-acts.big .ca small{font-size:12px;opacity:.75;font-weight:400}.card-acts.big .ca svg{width:20px;height:20px}
+.hero{padding:16px;margin-bottom:12px}.hero-top .tags{display:flex;flex-wrap:wrap;gap:4px}.hero .tag{font-size:11px;padding:2px 7px;background:var(--color-bg-subtle);color:var(--color-text-secondary)}.hero .tag.ex{background:var(--color-brand-subtle);color:var(--color-brand-default)}
+.hero-name{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:none;border:0;padding:8px 0 4px;text-align:left;color:inherit}.hero-name .caption{color:var(--color-brand-default);display:flex;align-items:center;white-space:nowrap}
+.hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}.hero-stats span{display:flex;flex-direction:column;align-items:center;background:var(--color-bg-subtle);border-radius:var(--radius-md);padding:8px 2px}.hero-stats b{font-size:17px}.hero-stats small{font-size:11px;color:var(--color-text-tertiary);white-space:nowrap}
+.wk{padding:14px 16px;margin-bottom:12px}.wk-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:84px;margin-top:10px}
+.wk-bars span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}.wk-bars i{width:100%;max-width:22px;border-radius:6px 6px 2px 2px;background:var(--color-brand-subtle,#DCE6FF)}.wk-bars .today i{background:var(--color-brand-default)}.wk-bars small{font-size:11px;color:var(--color-text-tertiary)}
+.quick-links{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.quick-links .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;font-size:13px}.quick-links svg{color:var(--color-brand-default)}
+.row>.grow{display:flex;flex-direction:column;min-width:0}.row>.grow>.caption{margin-top:1px}.cp-days{flex:none}.row.invite{gap:10px;padding-top:12px}

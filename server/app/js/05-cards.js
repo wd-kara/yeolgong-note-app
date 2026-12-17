@@ -1,0 +1,89 @@
+/* ── 5. 학습카드 ───────────────────────────────────────────────────
+   앱의 중심 단위. 카드 한 장 = "어떤 시험의 어떤 교재를, 어떤 순서·방식으로 푸는지" + 멈춘 자리.
+   카드 = { id, title(직접 붙인 이름, 비면 자동), exam, books[](비면 그 시험 교재 전체), subjects[](비면 전체),
+            order: 'ordered'(교재 순서)|'random'|'wrong'(오답률 높은 순), wrongOnly(오답 복습), study: 'quiz'|'reading',
+            star, rank(내 마음대로 순서), createdAt, at(마지막 학습), round(회독), seed(랜덤 순서) }
+   진행 = Prog.state.sessions['card:'+id] (Side 세션) */
+const ORDERS = { ordered: '순서대로', random: '랜덤', wrong: '오답률 높은 순' };
+const STUDY = { quiz: '문제풀이', reading: '회독' };
+const SORTS = { recent: '최근 학습순', created: '생성순', custom: '내 마음대로' };
+// 같은 seed면 같은 순서 (랜덤 카드가 이어서 풀 때 순서가 바뀌지 않게)
+function seeded(list, seed) {
+  let t = seed >>> 0; const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
+}
+const wrongRateOf = q => { const h = hist(q); return h.correct + h.wrong ? h.wrong / (h.correct + h.wrong) : h.legacy ? 1 : -1; };
+const Cards = {
+  get list() { return Prog.state.cards; },
+  get: id => Prog.state.cards.find(c => c.id === id) || null,
+  skey: id => 'card:' + id,
+  sess(c) { return Prog.state.sessions[this.skey(c.id)] || null; },
+  exam: c => Shelf.exam(c.exam),
+  bookIds(c) { const own = (c.books || []).filter(id => Shelf.book(id)); return own.length ? own : Shelf.booksOf(c.exam).map(b => b.id); },
+  books(c) { return this.bookIds(c).map(id => Shelf.book(id)).filter(Boolean); },
+  autoTitle(c) {
+    const e = this.exam(c), bs = (c.books || []).map(id => Shelf.book(id)).filter(Boolean);
+    return [e ? e.name : '시험 없음', bs.length ? (bs.length > 1 ? `${bs[0].title} 외 ${bs.length - 1}권` : bs[0].title) : '교재 전체', c.subjects?.length ? c.subjects.join('·') : ''].filter(Boolean).join(' · ');
+  },
+  title(c) { return c.title || this.autoTitle(c); },
+  // 카드 범위의 문제 (오답 복습·순서 적용 전)
+  base(c) {
+    const ids = new Set(this.bookIds(c)), subs = new Set(c.subjects || []);
+    return Store.all.filter(q => ids.has(q.bookId) && (!subs.size || subs.has(q.subject)));
+  },
+  pool(c) {
+    let qs = this.base(c);
+    if (c.wrongOnly) qs = qs.filter(isWrong);
+    if (c.order === 'random') return seeded(qs.sort(byBank), c.seed || 1);
+    if (c.order === 'wrong') return qs.sort((a, b) => wrongRateOf(b) - wrongRateOf(a) || hist(b).wrong - hist(a).wrong || byBank(a, b));
+    return qs.sort(byBank);
+  },
+  // 카드 정답률·진도 (카드 범위 전체 기준)
+  stats(c) {
+    const qs = this.base(c), hs = qs.map(hist), co = hs.reduce((a, h) => a + h.correct, 0), w = hs.reduce((a, h) => a + h.wrong, 0), s = this.sess(c);
+    const done = s ? (s.study === 'reading' ? s.reads.length : Object.keys(s.answers).length) : 0;
+    return { n: qs.length, rate: co + w ? pct(co, co + w) : null, wrongs: qs.filter(isWrong).length, pos: s ? Math.min(s.pos, s.ids.length) : 0, total: s ? s.ids.length : this.pool(c).length, done, finished: !!s && s.pos >= s.ids.length, round: c.round || 1 };
+  },
+  hasSummary(c) { return this.base(c).some(q => q.summary); },
+  touch(id) { const c = this.get(id); if (c) c.at = Date.now(); Prog.state.last = id; },
+  last() { const c = this.get(Prog.state.last); return c || [...this.list].sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null; },
+  // 저장 (새 카드면 id·생성 시각을 붙여요)
+  save(d) {
+    const old = d.id && this.get(d.id);
+    if (old) {
+      const scope = ['exam', 'books', 'subjects', 'order', 'wrongOnly', 'study'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
+      Object.assign(old, d);
+      if (scope) delete Prog.state.sessions[this.skey(old.id)];  // 범위·순서가 바뀌면 처음부터
+      Prog.save(); return old;
+    }
+    const c = { star: false, title: '', subjects: [], books: [], wrongOnly: false, ...d, id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), createdAt: Date.now(), at: 0, round: 1, seed: Math.floor(Math.random() * 1e9), rank: -Date.now() };
+    this.list.push(c); Prog.state.last = c.id; Prog.save(); return c;
+  },
+  remove(id) {
+    Prog.state.cards = this.list.filter(c => c.id !== id); delete Prog.state.sessions[this.skey(id)]; delete Prog.state.cram[id];
+    if (Prog.state.last === id) Prog.state.last = null; Prog.save();
+  },
+  // 학습 시작/이어서: 멈춘 자리부터. 다 풀었으면 결과 화면이 열려요
+  open(id) {
+    const c = this.get(id); if (!c) return;
+    this.touch(id);
+    const s = this.sess(c);
+    if (s) { Side.resume(s.key); return; }
+    const ids = this.pool(c).map(q => q.id);
+    if (!ids.length) { UI.toast(c.wrongOnly ? '이 카드에 틀린 문제가 아직 없어요' : '이 카드 교재에 문제가 없어요. 교재를 추가해 주세요'); Prog.save(); UI.render(); return; }
+    Side.open(Side.make({ key: this.skey(id), kind: 'card', cardId: id, ids, study: c.study, label: this.title(c) }));
+  },
+  nextRound(id) { const c = this.get(id); if (!c) return; c.round = (c.round || 1) + 1; c.seed = Math.floor(Math.random() * 1e9); delete Prog.state.sessions[this.skey(id)]; this.open(id); },
+  restart(id) { const c = this.get(id); if (!c) return; delete Prog.state.sessions[this.skey(id)]; Prog.save(); },
+  // 정렬: 별표 카드가 맨 위, 그 안에서 고른 정렬
+  sorted(mode = Prog.state.sort) {
+    const key = { recent: c => -(c.at || c.createdAt), created: c => -c.createdAt, custom: c => c.rank ?? 0 }[mode] || (c => -(c.at || c.createdAt));
+    return [...this.list].sort((a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || key(a) - key(b));
+  },
+  // 내 마음대로: 같은 별표 묶음 안에서 위·아래로
+  move(id, dir) {
+    const l = this.sorted('custom'), i = l.findIndex(c => c.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= l.length || !!l[i].star !== !!l[j].star) return;
+    l.forEach((c, k) => { c.rank = k; }); [l[i].rank, l[j].rank] = [l[j].rank, l[i].rank]; Prog.save();
+  }
+};

@@ -1,0 +1,230 @@
+/* ── 8-B. 시험 · 교재 화면 (시험 선택 · 시험 관리 · 책장 · 교재 추가) ── */
+const srcBadge = s => `<span class="src src-${s}">${SRC[s] || s}</span>`;
+const COVER = ['#2F5BEA', '#1E9E62', '#B7791F', '#7C5CD6', '#5B6270', '#D0533F'];
+const coverOf = b => COVER[[...b.id].reduce((a, c) => a + c.charCodeAt(0), 0) % COVER.length];
+// 표지 한 장: src(이미지)가 있으면 이미지, 없으면 제목으로 그린 기본 표지
+const coverHtml = (b, cls = '', src = Covers.get(b.id)) => src
+  ? `<span class="cover img ${cls}"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`
+  : `<span class="cover ${cls}" style="--c:${coverOf(b)}"><i>${esc(b.title)}</i><small>열공노트</small></span>`;
+const SV = {
+  examManage() {
+    const cur = Shelf.data.current;
+    return { html: `${this.top('시험 관리', { back: 'go-desk', sync: false })}
+      <div class="crumbs"><span>시험</span>›<span>교재</span>›<span>과목(자동)</span></div>
+      ${Shelf.data.exams.length ? '' : '<p class="state">아직 시험이 없어요. 아래에서 추가하거나 학습카드를 만들 때 골라요.</p>'}
+      ${Shelf.data.exams.map(e => { const bs = Shelf.booksOf(e.id), open = UI.openExam === e.id || (!UI.openExam && e.id === cur);
+        return `<div class="card tree"><div class="tree-head"><button class="grow" data-act="exam-open" data-v="${e.id}"><b>${esc(e.name)} <span class="dday sm">${Shelf.ddayText(e)}</span></b><span class="caption tert">${e.subjects.length}과목 · 교재 ${bs.length}권 · 학습카드 ${Cards.list.filter(c => c.exam === e.id).length}장</span></button><button class="icon-btn" data-act="exam-edit" data-v="${e.id}" aria-label="시험 정보 수정">${ic('grid')}</button></div>
+        ${open ? `<label class="row exam-date"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate || '')}" data-act-change="exam-date" data-v="${e.id}"></label><div class="tree-sub"><span class="grow">교재 ${bs.length}권</span><span class="caption tert">한 권에 여러 과목이 들어 있어도 한 번만 저장돼요</span></div>
+          ${bs.map(b => `<div class="tree-book2"><div class="tb-top"><span class="grow"><b>${esc(b.title)}</b><span class="caption tert"> · 문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}<button class="tree-x" data-act="book-unlink" data-v="${e.id}|${b.id}" aria-label="${esc(b.title)} 이 시험에서 빼기">빼기</button></div><div class="tb-subs">${b.subjects.map(s => `<span class="chip info ${e.subjects.includes(s) ? 'on' : ''}">${esc(s)}</span>`).join('')}</div></div>`).join('') || '<p class="note" style="padding:8px 16px 12px">연결된 교재가 없어요. 교재를 연결하면 교재 속 과목이 자동으로 들어와요.</p>'}
+          <div class="tree-sub"><span class="grow">과목 ${e.subjects.length}개</span><span class="caption tert">교재에서 자동으로 채워져요</span></div>
+          <div class="tb-subs pad">${e.subjects.map(s => { const n = bs.filter(b => b.subjects.includes(s)).length; return `<span class="chip info sub-chip">${esc(s)}<span class="caption tert">${n ? '교재 ' + n : '교재 없음'}</span><button class="sub-x" data-act="sub-del" data-v="${e.id}|${esc(s)}" aria-label="${esc(s)} 과목 삭제">✕</button></span>`; }).join('')}<button class="chip info add-chip" data-act="exam-edit" data-v="${e.id}">+ 과목</button></div>
+          <div class="tree-foot"><button class="link" data-act="link-open" data-v="${e.id}">${ic('plus', 'sm')} 책장에서 교재 연결</button></div>` : ''}</div>`; }).join('')}
+      <p class="note">과목은 교재 파일의 "과목" 칸에서 자동으로 나뉘어요. 시험에서 교재를 빼도 책장에서는 지워지지 않아요.</p>`,
+      cta: `<button class="btn primary l" data-act="exam-edit" data-v="">+ 새 시험 추가</button>` };
+  },
+  shelf() {
+    const f = UI.shelfFilter || 'all', bs = Shelf.data.books.filter(b => f === 'all' || b.source === f);
+    return { html: `${this.top('책장', { back: 'go-desk', sync: false, right: `<button class="link" data-act="shelf-edit" style="padding:0 8px">${UI.shelfEdit ? '완료' : '편집'}</button>` })}
+      <div class="chips scroll">${[['all', '전체'], ['ygn', '열공노트'], ['drive', '구글 시트'], ['phone', '휴대폰']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="shelf-filter" data-v="${k}">${l}</button>`).join('')}</div>
+      ${bs.length ? `<div class="book-grid">${bs.map(b => this.bookCard(b)).join('')}</div>` : '<p class="state">이 방식으로 추가한 교재가 없어요.</p>'}
+      <p class="note">${UI.shelfEdit ? '표지를 눌러 휴대폰 사진으로 바꿀 수 있어요. ' : ''}교재를 지우면 이 기기의 교재 사본이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.</p>`,
+      cta: `<button class="btn primary l" data-act="sheet-open" data-v="addbook">+ 교재 추가</button>` };
+  },
+  bookCard(b) {
+    const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
+    return `<div class="book-card" title="${esc(exams.join(', '))}">
+      ${ed ? `<label class="cv-wrap">${coverHtml(b)}<span class="cv-btn">표지 바꾸기</span><input type="file" accept="image/*" data-act-change="cover-file" data-v="${esc(b.id)}" hidden></label>` : coverHtml(b)}
+      <b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.length}과목</span>
+      ${exams.length ? '' : '<span class="caption warn-t">시험에 연결 안 됨</span>'}<span>${srcBadge(b.source)}</span>
+      ${ed && Covers.mine(b.id) ? `<button class="cv-reset" data-act="cover-reset" data-v="${esc(b.id)}">${b.source === 'ygn' && !b.builtin ? '열공노트 표지로' : '기본 표지로'}</button>` : ''}
+      ${ed ? `<button class="del" data-act="book-del" data-v="${b.id}" aria-label="${esc(b.title)} 삭제">−</button>` : ''}</div>`;
+  },
+  storeView() {
+    const tab = UI.storeTab || 'ygn', C = Catalog;
+    if (tab === 'ygn' && !C.list && !C.loading && !C.error) setTimeout(() => C.fetch().then(() => UI.render()), 0);
+    const item = c => {
+      const id = c.builtin ? BUILTIN_BOOK : c.id, have = Shelf.book(id), busy = UI.storeBusy === c.id;
+      const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
+      const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
+      const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
+      return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', c.cover || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.desc ? esc(c.desc) + ' · ' : ''}문제 ${Number(count || 0).toLocaleString()}</span><span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+    };
+    const list = C.list || [];
+    return { html: `${this.top('열공노트 교재', { back: 'go-shelf', sync: false })}
+      <div class="seg" style="margin-bottom:16px">${[['ygn', '열공노트 교재'], ['academy', '학원 제휴']].map(([k, l]) => `<button data-act="store-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${tab === 'ygn' ? `${C.loading && !C.list ? '<p class="state">교재 목록을 불러오는 중…</p>' : ''}
+        ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
+        ${list.map(item).join('')}
+        ${C.list && !list.length ? '<p class="state">아직 제공하는 교재가 없어요.</p>' : ''}
+        <p class="note">열공노트가 드라이브 교재 폴더에 올린 교재예요. 교재나 표지가 바뀌면 여기에 '업데이트'가 떠요.</p>`
+        : `<div class="card state"><b>학원 제휴 교재는 준비 중이에요</b><p class="body-s" style="margin-top:6px">제휴 학원의 문제집을 구매해 바로 책장에 넣을 수 있게 할 예정이에요.</p></div>`}` };
+  },
+  driveView() {
+    const m = UI.imp && UI.imp.from === 'drive' ? UI.imp : null;
+    if (m && (m.ok || m.busy)) return this.importResult('구글 시트에서 가져오기', m, 'go-drive-list');
+    return { html: `${this.top('구글 시트에서 가져오기', { back: 'go-shelf', sync: false })}
+      <p class="field-label">구글 시트 주소</p>
+      <input class="input" id="sheet-url" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(m && m.url || '')}">
+      ${m && m.error ? `<div class="banner bad" style="margin-top:8px">${esc(m.error)}</div>` : ''}
+      <button class="btn primary l" data-act="sheet-read" style="width:100%;margin-top:12px">시트 읽기</button>
+      <div class="card" style="margin-top:16px;padding:14px 16px"><b>이렇게 하면 돼요</b>
+        <p class="body-s muted" style="margin-top:6px">1. 구글 시트를 열공노트 양식(과목·문제·보기1~5·정답·해설·선지별 해설1~5 열)으로 만들어요.<br>2. 브라우저 주소창의 시트 주소를 복사해 위에 붙여 넣어요.<br>3. 특정 탭을 가져오려면 그 탭을 연 상태의 주소를 복사하세요. 아니면 첫 번째 탭을 읽어요.</p></div>
+      <p class="note">지금은 열공노트 서버(내 Apps Script) 계정이 열 수 있는 시트만 가져와요: 내 드라이브의 시트, 또는 '링크가 있는 모든 사용자'로 공유한 시트. 구글 로그인이 들어가면 각자 드라이브에서 바로 고를 수 있게 바뀌어요.</p>
+      <button class="link" data-act="imp-template" style="display:block;margin:12px auto 0">교재 양식 보기 · 받기</button>`,
+      cta: '' };
+  },
+  // 파일을 읽은 뒤 결과 확인 화면 (휴대폰 파일·드라이브·붙여넣기 공통)
+  importResult(title, m, back) {
+    return { html: `${this.top(title, { back, sync: false })}
+      <div class="card" style="padding:14px 16px"><b>${esc(m.name || '')}</b><span class="caption tert" style="display:block">${m.busy ? '읽는 중…' : m.from === 'drive' ? '구글 시트' : m.from === 'paste' ? '붙여넣기' : '휴대폰 파일'}</span></div>
+      ${this.impBody(m)}`,
+      cta: `<button class="btn primary l" data-act="imp-save" ${m.ok && m.ok.length && !m.saving ? '' : 'disabled'}>${m.saving ? '저장 중…' : '책장에 추가'}</button>` };
+  },
+  impBody(m) {
+    return `${m.error ? `<div class="banner bad">${esc(m.error)}</div>` : ''}
+      ${m.ok ? `<div class="card" style="margin-top:12px"><b class="${m.ok.length ? 'ok-t' : 'bad-t'}">문제 ${m.ok.length}개 인식 · 오류 ${m.errors.length}개</b>${m.errors.length ? `<p class="note">${m.errors.slice(0, 3).map(esc).join('<br>')}${m.errors.length > 3 ? '<br>…' : ''}</p>` : ''}${m.ok[0] ? `<p class="caption tert" style="margin-top:8px">미리보기 · 1번</p><p class="body-s">${esc(m.ok[0].question)}</p><p class="caption tert">보기 4개 · 정답 ${m.ok[0].acceptedAnswers.map(n => MARKS[n - 1]).join(',')}</p>` : ''}</div>
+        ${m.ok.length ? `<p class="field-label">교재 이름</p><input class="input" data-imp="title" value="${esc(m.title || '')}">
+        <p class="field-label">시험</p><select class="input" data-imp="examId">${Shelf.data.exams.map(e => `<option value="${e.id}" ${e.id === (m.examId || Shelf.data.current) ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
+        <p class="field-label">과목 (파일에서 찾은 과목)</p><div class="chips">${[...new Set(m.ok.map(q => q.subject))].map(s => `<span class="chip on">${esc(s)} ${m.ok.filter(q => q.subject === s).length}</span>`).join('')}</div>` : ''}` : ''}`;
+  },
+  phoneImport() {
+    const m = UI.imp && UI.imp.from !== 'drive' ? UI.imp : {};
+    return { html: `${this.top('휴대폰 파일 올리기', { back: 'go-shelf', sync: false })}
+      <label class="card drop"><input type="file" accept=".xlsx,.xls,.csv,.tsv,.txt,.json,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" data-act-change="imp-file" hidden>${ic('plus')}<b>${m.from === 'file' && m.name ? esc(m.name) : '파일 선택'}</b><span class="body-s muted">${m.busy ? '읽는 중…' : '엑셀(.xlsx) · CSV · JSON'}</span></label>
+      <details class="paste" ${m.from === 'paste' ? 'open' : ''}><summary>파일 대신 붙여넣기</summary>
+        <p class="body-s muted">엑셀이나 구글 시트에서 제목 줄까지 범위를 복사해 그대로 붙여 넣으세요.</p>
+        <textarea class="input" id="imp-paste" rows="6" placeholder="과목	문제	보기1	보기2	보기3	보기4	정답">${m.from === 'paste' ? esc(m.raw || '') : ''}</textarea>
+        <button class="btn secondary l" data-act="imp-paste" style="width:100%;margin-top:8px">붙여 넣은 내용 읽기</button></details>
+      ${this.impBody(m)}
+      <button class="link" data-act="imp-template" style="display:block;margin:20px auto 0">교재 양식 보기 · 복사</button>`,
+      cta: `<button class="btn primary l" data-act="imp-save" ${m.ok && m.ok.length && !m.saving ? '' : 'disabled'}>${m.saving ? '저장 중…' : '책장에 추가'}</button>` };
+  }
+};
+const SHEETS = {
+  addbook() {
+    return `<div class="sheet-head"><h2>교재 추가</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:12px">어떤 방식으로 교재를 가져올까요?</p>
+      <button class="opt-card" data-act="go" data-v="storeView"><span class="ico ygn">${ic('down')}</span><span class="grow"><b>열공노트 교재 받기</b><span class="body-s muted">열공노트가 만든 교재를 내려받아요. 학원 제휴 교재는 준비 중이에요.</span></span></button>
+      <button class="opt-card" data-act="go" data-v="driveView"><span class="ico drive">${ic('layers')}</span><span class="grow"><b>구글 시트에서</b><span class="body-s muted">내 드라이브의 문제 시트를 주소로 가져와요.</span></span></button>
+      <button class="opt-card" data-act="go" data-v="phoneImport"><span class="ico phone">${ic('up')}</span><span class="grow"><b>휴대폰 파일 올리기</b><span class="body-s muted">휴대폰에 저장된 엑셀·CSV·JSON 파일로 교재를 만들어요.</span></span></button>
+      <button class="link" data-act="imp-template" style="display:block;margin:12px auto 4px">교재 양식 받기 (직접 만들 때)</button></div>`;
+  },
+  examEdit() {
+    const id = UI.sheet.id, e = id ? Shelf.exam(id) : { name: '', examDate: '', subjects: [] };
+    return `<div class="sheet-head"><h2>${id ? '시험 정보' : '새 시험 추가'}</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+      <div class="sheet-body"><p class="field-label">시험 이름</p><input class="input" id="ex-name" value="${esc(e.name)}" placeholder="예: 손해사정사 2차">
+      <p class="field-label">시험일</p><input class="input" id="ex-date" type="date" value="${esc(e.examDate)}">
+      <p class="field-label">과목 (쉼표로 구분)</p><input class="input" id="ex-subs" value="${esc(e.subjects.join(', '))}" placeholder="예: 보험업법, 보험계약법">
+      ${id ? `<button class="link danger-t" data-act="exam-del" data-v="${id}" style="display:block;margin-top:16px">이 시험 삭제 (교재는 책장에 남아요)</button>` : ''}</div>
+      <div class="sheet-foot"><button class="btn primary l" data-act="exam-save" data-v="${id || ''}">저장</button></div>`;
+  },
+  template() {
+    return `<div class="sheet-head"><h2>교재 양식 (CSV)</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">엑셀 양식에는 열 설명과 예시 문제가 들어 있어요. 첫 줄은 열 이름이에요. 둘째 줄부터 한 줄에 한 문제씩 적고 .csv로 저장해 올리면 돼요. 정답이 여러 개면 "3,4"처럼 적어요. 엑셀로 만들어도 같은 열 이름이면 돼요.</p>
+      <textarea class="input" readonly style="height:140px;padding:10px;font-size:12px;line-height:18px">${esc(UI.sheet.csv)}</textarea></div>
+      <div class="sheet-foot"><button class="btn secondary l" data-act="tpl-copy">복사</button><button class="btn secondary l" data-act="tpl-file" data-v="csv">CSV 받기</button><button class="btn primary l" data-act="tpl-file" data-v="xlsx">엑셀 받기</button></div>`;
+  },
+  link() {
+    const e = Shelf.exam(UI.sheet.id);
+    return `<div class="sheet-head"><h2>교재 연결 · ${esc(e.name)}</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+      <div class="sheet-body">${Shelf.data.books.map(b => `<button class="pick-row ${b.examIds.includes(e.id) ? 'on' : ''}" data-act="link-toggle" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b.source)}</button>`).join('') || '<p class="state">책장에 교재가 없어요.</p>'}</div>
+      <div class="sheet-foot"><button class="btn primary l" data-act="link-done">완료</button></div>`;
+  }
+};
+Object.assign(V, SV);
+const origSheet = V.sheet;
+V.sheet = function () {
+  const s = UI.sheet;
+  if (SHEETS[s.type]) return `<div class="scrim" data-act="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true">${SHEETS[s.type]()}</div>`;
+  return origSheet.call(this);
+};
+// 파일 내려받기 (설치형 앱·브라우저). 막힌 곳에서는 false → 복사 안내
+function saveFile(name, blobOrUrl) {
+  try { const a = document.createElement('a'), url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); if (typeof blobOrUrl !== 'string') setTimeout(() => URL.revokeObjectURL(url), 5000); return true; } catch (e) { return false; }
+}
+const examFields = () => ({ name: $('ex-name').value.trim(), examDate: $('ex-date').value, subjects: [...new Set($('ex-subs').value.split(/[,，、]/).map(s => s.trim()).filter(Boolean))] });
+Object.assign(ACT, {
+  go: v => { if (UI.view !== v) (UI.backOf || (UI.backOf = {}))[v] = UI.view; UI.sheet = null; if ((v === 'phoneImport' || v === 'driveView') && UI.view !== v) UI.imp = null; if (v === 'storeView' && Catalog.error) Catalog.error = ''; UI.go(v); },
+  'go-drive-list': () => { UI.imp = UI.imp ? { from: 'drive', url: UI.imp.url } : null; UI.render(); },
+  'sheet-read': async () => {
+    const url = $('sheet-url')?.value.trim() || '';
+    UI.imp = { from: 'drive', url, name: '구글 시트', busy: true }; UI.render();
+    try { const r = await SheetLink.read(url); Object.assign(UI.imp, r, { name: r.title, title: r.title, busy: false, error: r.ok.length ? '' : '인식된 문제가 없어요. 열 이름(과목·문제·보기1~4·정답)을 확인해 주세요.' }); if (!r.ok.length) UI.imp.ok = null; }
+    catch (e) { Object.assign(UI.imp, { busy: false, ok: null, errors: [], error: e.message || String(e) }); }
+    UI.render();
+  },
+  'imp-paste': () => {
+    const raw = $('imp-paste')?.value || ''; UI.imp = { from: 'paste', name: '붙여 넣은 표', raw, title: '붙여넣기 교재' };
+    try { Object.assign(UI.imp, Importer.text(raw)); if (!UI.imp.ok.length) UI.imp.error = '인식된 문제가 없어요. 제목 줄(과목·문제·보기1~4·정답)도 같이 복사해 주세요.'; }
+    catch (e) { Object.assign(UI.imp, { ok: null, errors: [], error: e.message }); }
+  },
+  // 뒤로: 이 화면을 연 곳으로 (홈에서 연 책장 → 홈, 첫 실행 안내에서 연 교재 받기 → 안내 화면). 모르면 기본 화면
+  'go-desk': () => goBack('desk'),
+  'go-shelf': () => goBack('shelf'),
+  'sheet-open': v => { UI.sheet = { type: v }; },
+  'exam-open': v => { UI.openExam = (UI.openExam || Shelf.data.current) === v ? '-' : v; }, // 처음 펼쳐진 지금 시험도 한 번에 접히게
+  'exam-edit': v => { UI.sheet = { type: 'examEdit', id: v || '' }; },
+  'exam-save': v => {
+    const f = examFields(); if (!f.name) { UI.toast('시험 이름을 적어 주세요'); return; }
+    if (v) { Object.assign(Shelf.exam(v), f); Shelf.commit('시험 정보를 저장했어요'); }
+    else { const id = Shelf.addExam(f.name); Object.assign(Shelf.exam(id), f); Shelf.data.current = id; if (UI.card) UI.card.exam = id; Shelf.commit(`${f.name} 시험을 만들었어요`); }
+  },
+  'exam-del': v => UI.confirm('이 시험을 삭제할까요?', '시험과 교재 연결만 지워요. 교재는 책장에 남고, 푼 기록도 남아요.', '삭제', () => {
+    Shelf.data.exams = Shelf.data.exams.filter(e => e.id !== v); Shelf.data.books.forEach(b => { b.examIds = b.examIds.filter(x => x !== v); });
+    if (Shelf.data.current === v) Shelf.data.current = Shelf.data.exams[0]?.id || null; Shelf.commit('시험을 삭제했어요');
+  }),
+  'sub-del': v => { const [eid, sub] = v.split('|'), e = Shelf.exam(eid); UI.confirm(`'${sub}' 과목을 삭제할까요?`, '이 시험에서 과목만 빠져요. 교재와 푼 기록은 남고, 이 과목만 있던 교재는 시험 연결이 풀려요.', '삭제', () => {
+    e.subjects = e.subjects.filter(x => x !== sub);
+    Shelf.data.books.forEach(b => { if (b.examIds.includes(eid) && !b.subjects.some(x => e.subjects.includes(x))) Shelf.linkBook(b.id, eid, false); });
+    Shelf.commit(`'${sub}' 과목을 삭제했어요`); }); },
+  'book-unlink': v => { const [eid, bid] = v.split('|'), b = Shelf.book(bid); UI.confirm(`'${b.title}'을(를) 이 시험에서 뺄까요?`, '교재는 책장에 그대로 남아요. 책장에서 완전히 지우려면 책장 > 편집을 쓰세요.', '빼기', () => { Shelf.linkBook(bid, eid, false); Shelf.commit('교재를 시험에서 뺐어요'); }); },
+  'link-open': v => { UI.sheet = { type: 'link', id: v }; },
+  'link-toggle': v => { const id = UI.sheet.id, b = Shelf.book(v); Shelf.linkBook(v, id, !b.examIds.includes(id)); },
+  'link-done': () => Shelf.commit('교재 연결을 저장했어요'),
+  'shelf-filter': v => { UI.shelfFilter = v; },
+  'shelf-edit': () => { UI.shelfEdit = !UI.shelfEdit; },
+  'cover-reset': v => {
+    Covers.del(v); const c = (Catalog.list || []).find(x => x.id === v);
+    if (c && c.cover) Covers.set(v, c.cover, 'ygn');   // 열공노트 교재는 받아 둔 목록의 표지로 되돌림 (없으면 다음 업데이트 때)
+    UI.toast('표지를 되돌렸어요');
+  },
+  'book-del': v => { const b = Shelf.book(v); UI.confirm(`'${b.title}'을(를) 책장에서 지울까요?`, '이 기기의 교재 사본과 시험 연결이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.', '삭제', () => { Shelf.removeBook(v); Shelf.commit('교재를 지웠어요'); }); },
+  'store-tab': v => { UI.storeTab = v; },
+  'store-reload': () => { Catalog.list = null; Catalog.error = ''; Catalog.fetch().then(() => UI.render()); },
+  'store-get': async v => {
+    const c = (Catalog.list || []).find(x => x.id === v); if (!c || UI.storeBusy) return;
+    const upd = !!Shelf.book(c.builtin ? BUILTIN_BOOK : c.id);
+    UI.storeBusy = v; UI.render();
+    try { const r = await Catalog.get(c, Shelf.data.current); UI.storeBusy = null; Shelf.commit(`'${c.title}' ${upd ? '최신 버전으로 업데이트했어요' : '교재를 받아 책장에 넣었어요'} (문제 ${r.count}개)`); }
+    catch (e) { UI.storeBusy = null; UI.toast(e.message || String(e)); UI.render(); }
+  },
+  'imp-template': () => { UI.sheet = { type: 'template', csv: Importer.template() }; },
+  'tpl-file': v => {
+    const ok = v === 'xlsx' ? saveFile('열공노트_교재양식.xlsx', 'templates/열공노트_교재양식.xlsx') : saveFile('열공노트_교재양식.csv', new Blob([UI.sheet.csv], { type: 'text/csv;charset=utf-8' }));
+    UI.toast(ok ? '양식 파일을 내려받았어요' : '이 화면에서는 내려받기가 막혀 있어요. 복사해서 쓰세요');
+  },
+  'tpl-copy': () => { navigator.clipboard?.writeText(UI.sheet.csv).then(() => UI.toast('양식을 복사했어요. 메모장이나 엑셀에 붙여 넣고 .csv로 저장하세요'), () => UI.toast('복사가 막혀 있어요. 글자를 길게 눌러 복사해 주세요')); },
+  'imp-save': async () => {
+    const m = UI.imp; if (!m?.ok?.length || m.saving) return;
+    m.title = document.querySelector('[data-imp=title]')?.value.trim() || m.title; m.examId = document.querySelector('[data-imp=examId]')?.value || Shelf.data.current;
+    m.saving = true; m.error = ''; UI.render();
+    try { await Shelf.addImported(m.title || '새 교재', m.from === 'drive' ? 'drive' : 'phone', m.ok, m.examId); Shelf.data.current = m.examId; UI.imp = null; UI.go('shelf'); Shelf.commit(`'${m.title}' 교재를 책장에 추가했어요 (문제 ${m.ok.length}개)`); }
+    catch (e) { m.saving = false; m.error = e.message; UI.render(); }
+  }
+});
+NO_RENDER.add('go'); NO_RENDER.add('go-desk'); NO_RENDER.add('go-shelf');
+CHANGE['cover-file'] = async el => {
+  const file = el.files && el.files[0], id = el.dataset.v; if (!file || !Shelf.book(id)) return;
+  try { Covers.set(id, await Covers.fromFile(file), 'user'); UI.toast('표지를 바꿨어요'); }
+  catch (e) { UI.toast(e.message || '표지를 바꾸지 못했어요'); }
+  UI.render();
+};
+CHANGE['imp-file'] = async el => {
+  const file = el.files && el.files[0]; if (!file) return;
+  UI.imp = { from: 'file', name: file.name, busy: true, title: file.name.replace(/\.[^.]+$/, '') }; UI.render();
+  try { const r = await Importer.read(file); Object.assign(UI.imp, r, { busy: false, error: r.ok.length ? '' : '인식된 문제가 없어요. 양식을 확인해 주세요.' }); }
+  catch (e) { Object.assign(UI.imp, { busy: false, ok: null, errors: [], error: e.message }); }
+  UI.render();
+};
+CHANGE['exam-date'] = el => { const e = Shelf.exam(el.dataset.v); if (e) { e.examDate = el.value; Shelf.save(); UI.render(); } };
