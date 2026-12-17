@@ -1028,8 +1028,8 @@ function coverData_(file) {
     return 'data:' + (/^image\//.test(type) ? type : 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
   }) || '';
 }
-// V4.14 핵심정리 탭: 이름이 '핵심정리'인 탭에 유형별 정리를 적어요. 열: 대분류 | 중분류 | 유형 | 핵심정리 (대·중분류는 선택)
-//   한 유형에 여러 줄을 적어도 되고, 이론학습에는 이 탭에 적은 순서대로 나와요. 문제는 '유형' 이름으로 찾아요.
+// V4.14 핵심정리 탭: 이름이 '핵심정리'인 탭에 유형별 정리를 적어요. 열: 순서 | 대분류 | 중분류 | 유형 | 핵심정리 (순서·대·중분류는 선택)
+//   한 유형에 여러 줄을 적어도 되고, 이론학습에는 '순서' 번호 순(없으면 적힌 줄 순서)으로 나와요. 문제는 '유형' 이름으로 찾아요.
 //   교재 파일(문제 탭 · 핵심정리 탭 · 교재정보 탭)과 문제은행 DB 시트(Questions 옆에 '핵심정리' 탭) 모두 같아요.
 function notesTab_(ss) { return ss.getSheets().find(t => String(t.getName()).trim() === '핵심정리') || null; }
 function notesRows_(ss) {
@@ -1040,9 +1040,12 @@ function notesRows_(ss) {
 function notesList_(rows) {
   if (!rows || rows.length < 2) return [];
   const h = rows[0].map(x => String(x).trim().toLowerCase()), f = names => h.findIndex(x => names.includes(x));
-  const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']);
+  const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']), O = f(['순서', '번호', 'order', 'no']);
   if (T < 0 || X < 0) return [];
-  return rows.slice(1).map(r => ({ large: L < 0 ? '' : String(r[L]).trim(), middle: M < 0 ? '' : String(r[M]).trim(), topic: String(r[T]).trim(), text: String(r[X]).trim() })).filter(n => n.topic && n.text);
+  // '순서' 열(선택): 숫자 순서대로, 비어 있으면 숫자 있는 줄 뒤에 적힌 순서대로
+  const num = r => { const v = parseFloat(String(O < 0 ? '' : r[O]).replace(/[^\d.]/g, '')); return isNaN(v) ? Infinity : v; };
+  return rows.slice(1).map((r, i) => ({ large: L < 0 ? '' : String(r[L]).trim(), middle: M < 0 ? '' : String(r[M]).trim(), topic: String(r[T]).trim(), text: String(r[X]).trim(), o: num(r), i }))
+    .filter(n => n.topic && n.text).sort((a, b) => (a.o - b.o) || (a.i - b.i));
 }
 function applyNotes_(qs, rows) {
   const notes = notesList_(rows); if (!notes.length) return qs;

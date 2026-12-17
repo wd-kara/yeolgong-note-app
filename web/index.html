@@ -864,9 +864,12 @@ const Importer = {
   notes(rows) {
     if (!rows || rows.length < 2) return [];
     const h = rows[0].map(x => String(x).trim().toLowerCase()), f = names => h.findIndex(x => names.includes(x));
-    const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']);
+    const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']), O = f(['순서', '번호', 'order', 'no']);
     if (T < 0 || X < 0) return [];
-    return rows.slice(1).map(r => ({ large: L < 0 ? '' : String(r[L] ?? '').trim(), middle: M < 0 ? '' : String(r[M] ?? '').trim(), topic: String(r[T] ?? '').trim(), text: String(r[X] ?? '').trim() })).filter(n => n.topic && n.text);
+    // '순서' 열(선택): 숫자가 있으면 그 순서로, 비어 있으면 숫자 있는 줄 뒤에 적힌 순서대로
+    const num = r => { const v = parseFloat(String(O < 0 ? '' : r[O] ?? '').replace(/[^\d.]/g, '')); return isNaN(v) ? Infinity : v; };
+    return rows.slice(1).map((r, i) => ({ large: L < 0 ? '' : String(r[L] ?? '').trim(), middle: M < 0 ? '' : String(r[M] ?? '').trim(), topic: String(r[T] ?? '').trim(), text: String(r[X] ?? '').trim(), o: num(r), i }))
+      .filter(n => n.topic && n.text).sort((a, b) => (a.o - b.o) || (a.i - b.i));
   },
   applyNotes(qs, rows) {
     const notes = this.notes(rows); if (!notes.length) return qs;
