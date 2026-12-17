@@ -1,8 +1,10 @@
+// ㅇㄴ 임시 로고 (테마 색상을 따라가요). 정식 로고가 나오면 이것만 바꾸면 돼요
+const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--color-brand-default)"/><circle cx="11.5" cy="12" r="5" fill="none" stroke="var(--color-on-brand)" stroke-width="3"/><path d="M18 8v12.5a3 3 0 0 0 3 3h5" fill="none" stroke="var(--color-on-brand)" stroke-width="3" stroke-linecap="round"/></svg>';
 const V = {
   wrongIds() { return Store.all.filter(isWrong).map(q => q.id); },
   bar: (v, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v))}%"></i></div>`,
   top(title, { back = null, right = '', sync = true } = {}) {
-    return `<header class="topbar">${back ? `<button class="icon-btn" data-act="${back}" aria-label="뒤로">${ic('back')}</button>` : ''}<h1>${title}</h1>${right}${sync ? '<button class="sync-chip" data-sync data-act="tab" data-v="desk" aria-label="동기화 상태"></button>' : ''}</header>`;
+    return `<header class="topbar">${back ? `<button class="icon-btn" data-act="${back}" aria-label="뒤로">${ic('back')}</button>` : ''}<h1>${title === '열공노트' ? LOGO : ''}${title}</h1>${right}${sync ? '<button class="sync-chip" data-sync data-act="tab" data-v="desk" aria-label="동기화 상태"></button>' : ''}</header>`;
   },
   loading() { return `${this.top('열공노트')}${UI.slow ? '<div class="banner">구글시트 응답이 늦어지고 있어요. 문제 수가 많으면 처음 한 번은 30초 넘게 걸릴 수 있어요. 계속 이 화면이면 새로고침해 주세요.</div>' : ''}<div class="sk" style="height:132px;margin-top:8px"></div><div class="sk" style="height:96px;margin-top:12px"></div><div class="sk" style="height:220px;margin-top:12px"></div><p class="state" style="padding:16px">문제은행을 불러오는 중이에요</p>`; },
   crash(e) {

@@ -84,7 +84,7 @@ const Account = {
       <div class="row invite">${ic('gift', 'brand')}<span class="grow"><b>친구 초대 ${esc(Pass.d.code)}</b><span class="caption tert">친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span><button class="btn share" data-act="invite-share">공유</button></div>`;
   },
   acts: (n = 0) => `<button data-act="go" data-v="passView">${ic('clock')}<span>이용 기간</span></button><button data-act="go" data-v="couponView">${ic('ticket')}<span>쿠폰함${n ? ` <i class="cnt">${n}</i>` : ''}</span></button><button data-act="go" data-v="priceView">${ic('card')}<span>요금제</span></button>`,
-  adRow: () => `<div class="card ad-event calm-hide"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><span class="ev-tag">제휴 이벤트</span><b>광고 보고 플러스 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 오늘 0/1</span></span><button class="btn get" data-act="ad-reward">받기</button></div>`,
+  adRow: () => `<div class="card ad-event calm-hide"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><span class="ev-tag">제휴 이벤트</span><b>광고 보고 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 오늘 0/1</span></span><button class="btn get" data-act="ad-reward">받기</button></div>`,
 };
 
 V.passView = function () {

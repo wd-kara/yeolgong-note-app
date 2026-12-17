@@ -17,7 +17,7 @@ const Api = {
 const Store = {
   all: [], byId: new Map(), history: {}, ready: false, error: '',
   flags: load(CFG.keys.flags, {}),
-  prefs: Object.assign({ theme: 'system', examDate: '', typeLevel: 'middle' }, load(CFG.keys.prefs, {})),
+  prefs: Object.assign({ theme: 'system', accent: 'green', examDate: '', typeLevel: 'middle' }, load(CFG.keys.prefs, {})),
   savePrefs() { store(CFG.keys.prefs, this.prefs); }
 };
 const blankHist = () => ({ read: 0, correct: 0, wrong: 0, unanswered: 0, streak: 0, bookmark: false, legacy: false });

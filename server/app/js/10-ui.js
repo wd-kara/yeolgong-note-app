@@ -48,6 +48,7 @@ const UI = {
     const root = $('app'); if (!root) return;
     const de = document.documentElement, pf = Store.prefs;
     de.dataset.theme = pf.theme === 'system' ? '' : pf.theme;
+    de.dataset.accent = pf.accent || 'green';     // 테마 색상 (내 책상 > 화면)
     de.dataset.fs = pf.fontSize || 'm';            // 글자 크기 (내 책상 > 화면)
     de.dataset.calm = pf.focusMode ? '1' : '';     // 집중 모드: 광고·배지 숨김
     let html, cta = '', focus = false;

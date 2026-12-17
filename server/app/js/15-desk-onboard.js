@@ -1,5 +1,6 @@
 /* ── 15. 내 책상 ─────────────────────────────────────────────────
    계정 / 학습 관리(시험 관리·교재 관리) / 화면(테마·글자 크기·일반/집중 모드) / 기록(교재별 초기화·동기화) / 앱 정보 */
+const ACCENTS = [['green', '녹색'], ['purple', '보라'], ['blue', '파랑'], ['pink', '분홍'], ['orange', '주황']];  // 기본 녹색
 const Admin = { is: () => !LIVE || !!load('yg-app-owner-key', '') };  // 테스트웹·관리자 서버 연결 기기만
 V.desk = function () {
   const pf = Store.prefs, app = window.YG_APP, books = Shelf.data.books;
@@ -14,8 +15,9 @@ V.desk = function () {
       <button class="row" data-act="go" data-v="shelf"><span>교재 관리 (책장)</span><span class="muted body-s">교재 ${books.length}권 ${ic('chev', 'tert')}</span></button></div></section>
     <section class="section"><h3>화면</h3><div class="group">
       <div class="row"><span>테마</span>${seg('theme', pf.theme, [['system', '자동'], ['light', '라이트'], ['dark', '다크']])}</div>
-      <div class="row"><span>글자 크기</span>${seg('font-size', pf.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
-      <div class="row"><span>화면 모드<span class="caption tert">집중 모드는 광고·배지를 숨겨요</span></span>${seg('focus-mode', pf.focusMode ? 'on' : 'off', [['off', '일반'], ['on', '집중']])}</div></div></section>
+      <div class="row"><span>테마 색상</span><span class="accents">${ACCENTS.map(([k, l]) => `<button class="acc ${(pf.accent || 'green') === k ? 'on' : ''}" data-act="accent" data-v="${k}" data-accent-dot="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</span></div>
+      <div class="row"><span>글자 크기</span>${seg('font-size', pf.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '최대']])}</div>
+      <div class="row"><span class="grow"><span>화면 모드</span><span class="caption tert">집중 모드는 광고·배지를 숨겨요</span></span>${seg('focus-mode', pf.focusMode ? 'on' : 'off', [['off', '일반'], ['on', '집중']])}</div></div></section>
     <section class="section"><h3>기록</h3><div class="group">
       <div class="row"><span>교재별 초기화</span><select class="input sm" style="width:auto;max-width:55%" data-act-change="reset-book"><option value="">교재 선택</option>${books.map(b => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('')}</select></div>
       <div class="row"><span>학습 기록</span><span class="body-s muted">${Rec.busy ? '저장 중…' : Rec.error ? '저장 실패 · 다시 시도해 주세요' : LIVE ? (app && app.pending() ? `보낼 기록 ${app.pending()}개` : '동기화됨') : '미리보기 · 이 브라우저'}</span></div>

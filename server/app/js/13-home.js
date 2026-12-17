@@ -8,13 +8,13 @@ const Home = {
       <div class="card state home-empty"><b>공부할 시험을 골라 보세요</b><p class="body-s" style="margin:6px 0 16px">시험을 고르고 학습카드를 만들면 여기서 바로 이어서 공부할 수 있어요.</p>
       <button class="btn primary" data-act="ob-reopen">시험 고르기</button></div>` };
   },
+  // 맨 위 한 줄: 오늘 공부 1분 | 연속 1일 | 손해사정사 D-87 (누르면 시험 관리)
   topLine() {
     const r = DayLog.report(), nx = Shelf.nearest();
-    return `<div class="topline"><span><small>오늘 공부</small><b>${r.min}분</b></span><span><small>연속 학습</small><b>${r.streak}일</b></span>
-      <button data-act="go" data-v="examManage"><small>${nx ? esc(nx.e.name) : '시험일'}</small><b>${nx ? Shelf.ddayText(nx.e) : '설정'}</b></button></div>`;
+    return `<p class="topline">오늘 공부 <b>${r.min}분</b><i>|</i>연속 <b>${r.streak}일</b><i>|</i><button data-act="go" data-v="examManage">${nx ? `${esc(nx.e.name)} <b>${Shelf.ddayText(nx.e)}</b>` : '시험일 <b>설정</b>'}</button></p>`;
   },
   // 광고 보고 1일 받기 배너(제휴 광고가 생기면 열림) · 무료 사용자는 그 아래 광고 자리
-  ad: () => `<button class="ad-reward calm-hide" data-act="ad-reward"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><b>광고 보고 플러스 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 준비 중</span></span><span class="get">받기</span></button>`
+  ad: () => `<button class="ad-reward calm-hide" data-act="ad-reward"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><b>광고 보고 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 준비 중</span></span><span class="get">받기</span></button>`
     + (Plan.plus ? '' : `<div class="ad-banner calm-hide"><span class="caption tert">광고</span><b>무료 버전 광고 자리</b><span class="caption tert">플러스는 광고 없이 공부해요</span></div>`),
   // 홈 큰 카드: 마지막 학습카드 (카드 이름을 누르면 다른 카드로 바꿔요) + 버튼 3개
   hero(c) {

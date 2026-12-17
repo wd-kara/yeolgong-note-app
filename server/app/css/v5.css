@@ -5,10 +5,9 @@
 /* 집중 모드: 광고·배지 숨김 */
 :root[data-calm="1"] .calm-hide,:root[data-calm="1"] .badge,:root[data-calm="1"] .plus-badge{display:none!important}
 /* 홈 */
-.topline{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
-.topline>*{background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:10px 12px;display:flex;flex-direction:column;text-align:left;color:inherit}
-.topline small{font-size:12px;color:var(--color-text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.topline b{font-size:18px}
-.topline button b{color:var(--color-brand-default)}
+.topline{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin:4px 0 12px;font-size:14px;color:var(--color-text-secondary)}
+.topline b{color:var(--color-text-primary);font-weight:700;margin-left:4px}.topline i{font-style:normal;color:var(--color-border-default);margin:0 10px}
+.topline button{font:inherit;color:inherit;padding:0;background:none;border:0}.topline button b{color:var(--color-brand-default)}
 .ad-banner{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px dashed var(--color-border-default);border-radius:var(--radius-md);padding:12px;margin-bottom:12px;background:var(--color-bg-subtle)}
 .big-act{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px}
 .big-act .grow{display:flex;flex-direction:column}
@@ -51,14 +50,14 @@
 .pass-acts button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:1px solid var(--color-border-default);border-radius:var(--radius-md);background:var(--color-bg-surface);font-size:13px;color:var(--color-text-primary)}
 .pass-acts svg{color:var(--color-brand-default)}
 .cnt{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--color-brand-default);color:#fff;font-size:11px;padding:0 4px}
-.row.invite .btn.share,.card .btn.share{background:#FFE14D;color:#222;border:0;padding:6px 14px;border-radius:999px;font-weight:700}
-.pass-hero{background:linear-gradient(135deg,#2F5BEA,#4C7BF3);color:#fff;border-radius:var(--radius-lg,16px);padding:18px;margin:8px 0 4px;display:flex;flex-direction:column;gap:8px}
+.row.invite .btn.share,.card .btn.share{background:var(--color-brand-subtle);color:var(--color-brand-default);border:0;padding:6px 14px;border-radius:999px;font-weight:700}
+.pass-hero{background:linear-gradient(135deg,var(--color-brand-default),color-mix(in srgb,var(--color-brand-default) 75%,#fff));color:#fff;border-radius:var(--radius-lg,16px);padding:18px;margin:8px 0 4px;display:flex;flex-direction:column;gap:8px}
 .pass-hero em{color:#fff;font-size:34px}.pass-hero .bar{background:rgba(255,255,255,.35)}.pass-hero .bar i{background:#fff}
 .pass-hero>.caption{display:flex;justify-content:space-between;opacity:.9}
 .brand-t{color:var(--color-brand-default);font-weight:700;white-space:nowrap}.warn-t{color:#E58A00;font-weight:700}.good-t{color:#1E9E5A}
 .ico-box.ad{background:#FFF3DF;color:#E58A00}
 .ad-reward{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:12px;margin-bottom:10px}
-.ad-reward .grow,.ad-event .grow{display:flex;flex-direction:column}.ad-reward .get,.ad-event .btn.get{background:#F5A524;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-weight:700}
+.ad-reward .grow,.ad-event .grow{display:flex;flex-direction:column}.ad-reward .get,.ad-event .btn.get{background:var(--color-brand-default);color:var(--color-on-brand);border:0;border-radius:999px;padding:6px 14px;font-weight:700}
 .ad-event{display:flex;align-items:center;gap:12px;margin:12px 0}.ev-tag{align-self:flex-start;font-size:11px;color:#B86E00;background:#FFF3DF;border-radius:6px;padding:1px 6px;margin-bottom:2px}
 .cp-reg{display:flex;gap:8px;margin:10px 0}.cp-reg .input{flex:1}
 .sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px}.sec-head em{font-style:normal;color:var(--color-brand-default)}
@@ -88,3 +87,39 @@
 .quick-links{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.quick-links .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;font-size:13px}.quick-links svg{color:var(--color-brand-default)}
 .row>.grow{display:flex;flex-direction:column;min-width:0}.row>.grow>.caption{margin-top:1px}.cp-days{flex:none}.row.invite{gap:10px;padding-top:12px}
 .xp .in+.in{margin-top:8px;padding-top:8px;border-top:1px dashed var(--color-border-default)}
+
+/* ═══ V4.14.1: 테마 색상 5가지 (기본 녹색) · 로고 · 배지·링크 넘침 정리 ═══ */
+:root[data-accent=green]{--color-brand-default:#12985F;--color-brand-subtle:#E5F6EE}
+:root[data-accent=purple]{--color-brand-default:#7350E0;--color-brand-subtle:#F0EBFF}
+:root[data-accent=blue]{--color-brand-default:#2F5BEA;--color-brand-subtle:#EEF3FF}
+:root[data-accent=pink]{--color-brand-default:#DB3E72;--color-brand-subtle:#FDEAF0}
+:root[data-accent=orange]{--color-brand-default:#E06A1B;--color-brand-subtle:#FFF0E5}
+:root[data-theme=dark][data-accent=green]{--color-brand-default:#4CC38A;--color-brand-subtle:#16352A}
+:root[data-theme=dark][data-accent=purple]{--color-brand-default:#A88BFF;--color-brand-subtle:#2A2347}
+:root[data-theme=dark][data-accent=blue]{--color-brand-default:#6E8EF7;--color-brand-subtle:#1E2A4D}
+:root[data-theme=dark][data-accent=pink]{--color-brand-default:#FF7FA6;--color-brand-subtle:#3D1F2B}
+:root[data-theme=dark][data-accent=orange]{--color-brand-default:#FFA463;--color-brand-subtle:#3D2A1C}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme=light])[data-accent=green]{--color-brand-default:#4CC38A;--color-brand-subtle:#16352A}
+:root:not([data-theme=light])[data-accent=purple]{--color-brand-default:#A88BFF;--color-brand-subtle:#2A2347}
+:root:not([data-theme=light])[data-accent=blue]{--color-brand-default:#6E8EF7;--color-brand-subtle:#1E2A4D}
+:root:not([data-theme=light])[data-accent=pink]{--color-brand-default:#FF7FA6;--color-brand-subtle:#3D1F2B}
+:root:not([data-theme=light])[data-accent=orange]{--color-brand-default:#FFA463;--color-brand-subtle:#3D2A1C}}
+.accents{display:flex;gap:10px}.acc{width:30px;height:30px;border-radius:50%;border:3px solid var(--color-bg-surface);box-shadow:0 0 0 1px var(--color-border-default);padding:0}
+.acc.on{box-shadow:0 0 0 2px var(--color-text-primary)}
+.acc[data-accent-dot=green]{background:#12985F}.acc[data-accent-dot=purple]{background:#7350E0}.acc[data-accent-dot=blue]{background:#2F5BEA}.acc[data-accent-dot=pink]{background:#DB3E72}.acc[data-accent-dot=orange]{background:#E06A1B}
+.topbar h1{display:flex;align-items:center;gap:8px;min-width:0}.logo{width:26px;height:26px;flex:none}
+/* 배지·칩·태그: 글이 길면 줄임표(…)로, 칸 밖으로 넘치지 않게 */
+.chip,.tag,.badge,.ev-tag,.label-test,.plus-badge,.sync-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;vertical-align:middle}
+.tags{min-width:0}.tags .tag{flex-shrink:1;min-width:0}
+.cp>.chip,.cp>.btn{flex:none}.cp .grow,.row>.grow,.lc-main{min-width:0}.cp .grow>*{overflow:hidden;text-overflow:ellipsis}
+.row:has(.seg),.row:has(.accents){flex-wrap:wrap;row-gap:8px}.row .seg.mini{flex-shrink:1;min-width:0}
+/* 상단 링크(오답노트·통계): 좁은 화면에서도 한 줄 */
+.top-links{flex:none}.top-links .link{white-space:nowrap;font-size:14px}
+@media (max-width:380px){.topbar .sync-chip{padding:0 8px;font-size:0;gap:0}.topbar .sync-chip svg{width:16px;height:16px}}
+/* 학습카드 버튼 3개: 좁으면 아이콘 위·글자 아래 */
+.card-acts:not(.big) .ca{flex-direction:column;gap:3px;padding:8px 4px;font-size:12px}.card-acts:not(.big) .ca b{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ad-reward .grow,.ad-event .grow{min-width:0}.ad-reward b,.ad-event b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad-reward .get{flex:none}
+.sort-row .seg{flex:1}
+.pass-head{flex-wrap:wrap;gap:2px 8px}.pass-head b{white-space:nowrap}.pass-acts button span{text-align:center;line-height:1.25}
+.pass-box{margin:4px 8px 10px;padding:12px}.pass-acts{gap:6px}.pass-acts button{padding:8px 2px;font-size:12.5px}

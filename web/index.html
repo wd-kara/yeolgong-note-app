@@ -386,10 +386,9 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* 집중 모드: 광고·배지 숨김 */
 :root[data-calm="1"] .calm-hide,:root[data-calm="1"] .badge,:root[data-calm="1"] .plus-badge{display:none!important}
 /* 홈 */
-.topline{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
-.topline>*{background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:10px 12px;display:flex;flex-direction:column;text-align:left;color:inherit}
-.topline small{font-size:12px;color:var(--color-text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.topline b{font-size:18px}
-.topline button b{color:var(--color-brand-default)}
+.topline{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin:4px 0 12px;font-size:14px;color:var(--color-text-secondary)}
+.topline b{color:var(--color-text-primary);font-weight:700;margin-left:4px}.topline i{font-style:normal;color:var(--color-border-default);margin:0 10px}
+.topline button{font:inherit;color:inherit;padding:0;background:none;border:0}.topline button b{color:var(--color-brand-default)}
 .ad-banner{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px dashed var(--color-border-default);border-radius:var(--radius-md);padding:12px;margin-bottom:12px;background:var(--color-bg-subtle)}
 .big-act{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px}
 .big-act .grow{display:flex;flex-direction:column}
@@ -432,14 +431,14 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 .pass-acts button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:1px solid var(--color-border-default);border-radius:var(--radius-md);background:var(--color-bg-surface);font-size:13px;color:var(--color-text-primary)}
 .pass-acts svg{color:var(--color-brand-default)}
 .cnt{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--color-brand-default);color:#fff;font-size:11px;padding:0 4px}
-.row.invite .btn.share,.card .btn.share{background:#FFE14D;color:#222;border:0;padding:6px 14px;border-radius:999px;font-weight:700}
-.pass-hero{background:linear-gradient(135deg,#2F5BEA,#4C7BF3);color:#fff;border-radius:var(--radius-lg,16px);padding:18px;margin:8px 0 4px;display:flex;flex-direction:column;gap:8px}
+.row.invite .btn.share,.card .btn.share{background:var(--color-brand-subtle);color:var(--color-brand-default);border:0;padding:6px 14px;border-radius:999px;font-weight:700}
+.pass-hero{background:linear-gradient(135deg,var(--color-brand-default),color-mix(in srgb,var(--color-brand-default) 75%,#fff));color:#fff;border-radius:var(--radius-lg,16px);padding:18px;margin:8px 0 4px;display:flex;flex-direction:column;gap:8px}
 .pass-hero em{color:#fff;font-size:34px}.pass-hero .bar{background:rgba(255,255,255,.35)}.pass-hero .bar i{background:#fff}
 .pass-hero>.caption{display:flex;justify-content:space-between;opacity:.9}
 .brand-t{color:var(--color-brand-default);font-weight:700;white-space:nowrap}.warn-t{color:#E58A00;font-weight:700}.good-t{color:#1E9E5A}
 .ico-box.ad{background:#FFF3DF;color:#E58A00}
 .ad-reward{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-md);padding:12px;margin-bottom:10px}
-.ad-reward .grow,.ad-event .grow{display:flex;flex-direction:column}.ad-reward .get,.ad-event .btn.get{background:#F5A524;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-weight:700}
+.ad-reward .grow,.ad-event .grow{display:flex;flex-direction:column}.ad-reward .get,.ad-event .btn.get{background:var(--color-brand-default);color:var(--color-on-brand);border:0;border-radius:999px;padding:6px 14px;font-weight:700}
 .ad-event{display:flex;align-items:center;gap:12px;margin:12px 0}.ev-tag{align-self:flex-start;font-size:11px;color:#B86E00;background:#FFF3DF;border-radius:6px;padding:1px 6px;margin-bottom:2px}
 .cp-reg{display:flex;gap:8px;margin:10px 0}.cp-reg .input{flex:1}
 .sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px}.sec-head em{font-style:normal;color:var(--color-brand-default)}
@@ -469,6 +468,42 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 .quick-links{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.quick-links .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;font-size:13px}.quick-links svg{color:var(--color-brand-default)}
 .row>.grow{display:flex;flex-direction:column;min-width:0}.row>.grow>.caption{margin-top:1px}.cp-days{flex:none}.row.invite{gap:10px;padding-top:12px}
 .xp .in+.in{margin-top:8px;padding-top:8px;border-top:1px dashed var(--color-border-default)}
+
+/* ═══ V4.14.1: 테마 색상 5가지 (기본 녹색) · 로고 · 배지·링크 넘침 정리 ═══ */
+:root[data-accent=green]{--color-brand-default:#12985F;--color-brand-subtle:#E5F6EE}
+:root[data-accent=purple]{--color-brand-default:#7350E0;--color-brand-subtle:#F0EBFF}
+:root[data-accent=blue]{--color-brand-default:#2F5BEA;--color-brand-subtle:#EEF3FF}
+:root[data-accent=pink]{--color-brand-default:#DB3E72;--color-brand-subtle:#FDEAF0}
+:root[data-accent=orange]{--color-brand-default:#E06A1B;--color-brand-subtle:#FFF0E5}
+:root[data-theme=dark][data-accent=green]{--color-brand-default:#4CC38A;--color-brand-subtle:#16352A}
+:root[data-theme=dark][data-accent=purple]{--color-brand-default:#A88BFF;--color-brand-subtle:#2A2347}
+:root[data-theme=dark][data-accent=blue]{--color-brand-default:#6E8EF7;--color-brand-subtle:#1E2A4D}
+:root[data-theme=dark][data-accent=pink]{--color-brand-default:#FF7FA6;--color-brand-subtle:#3D1F2B}
+:root[data-theme=dark][data-accent=orange]{--color-brand-default:#FFA463;--color-brand-subtle:#3D2A1C}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme=light])[data-accent=green]{--color-brand-default:#4CC38A;--color-brand-subtle:#16352A}
+:root:not([data-theme=light])[data-accent=purple]{--color-brand-default:#A88BFF;--color-brand-subtle:#2A2347}
+:root:not([data-theme=light])[data-accent=blue]{--color-brand-default:#6E8EF7;--color-brand-subtle:#1E2A4D}
+:root:not([data-theme=light])[data-accent=pink]{--color-brand-default:#FF7FA6;--color-brand-subtle:#3D1F2B}
+:root:not([data-theme=light])[data-accent=orange]{--color-brand-default:#FFA463;--color-brand-subtle:#3D2A1C}}
+.accents{display:flex;gap:10px}.acc{width:30px;height:30px;border-radius:50%;border:3px solid var(--color-bg-surface);box-shadow:0 0 0 1px var(--color-border-default);padding:0}
+.acc.on{box-shadow:0 0 0 2px var(--color-text-primary)}
+.acc[data-accent-dot=green]{background:#12985F}.acc[data-accent-dot=purple]{background:#7350E0}.acc[data-accent-dot=blue]{background:#2F5BEA}.acc[data-accent-dot=pink]{background:#DB3E72}.acc[data-accent-dot=orange]{background:#E06A1B}
+.topbar h1{display:flex;align-items:center;gap:8px;min-width:0}.logo{width:26px;height:26px;flex:none}
+/* 배지·칩·태그: 글이 길면 줄임표(…)로, 칸 밖으로 넘치지 않게 */
+.chip,.tag,.badge,.ev-tag,.label-test,.plus-badge,.sync-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;vertical-align:middle}
+.tags{min-width:0}.tags .tag{flex-shrink:1;min-width:0}
+.cp>.chip,.cp>.btn{flex:none}.cp .grow,.row>.grow,.lc-main{min-width:0}.cp .grow>*{overflow:hidden;text-overflow:ellipsis}
+.row:has(.seg),.row:has(.accents){flex-wrap:wrap;row-gap:8px}.row .seg.mini{flex-shrink:1;min-width:0}
+/* 상단 링크(오답노트·통계): 좁은 화면에서도 한 줄 */
+.top-links{flex:none}.top-links .link{white-space:nowrap;font-size:14px}
+@media (max-width:380px){.topbar .sync-chip{padding:0 8px;font-size:0;gap:0}.topbar .sync-chip svg{width:16px;height:16px}}
+/* 학습카드 버튼 3개: 좁으면 아이콘 위·글자 아래 */
+.card-acts:not(.big) .ca{flex-direction:column;gap:3px;padding:8px 4px;font-size:12px}.card-acts:not(.big) .ca b{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ad-reward .grow,.ad-event .grow{min-width:0}.ad-reward b,.ad-event b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad-reward .get{flex:none}
+.sort-row .seg{flex:1}
+.pass-head{flex-wrap:wrap;gap:2px 8px}.pass-head b{white-space:nowrap}.pass-acts button span{text-align:center;line-height:1.25}
+.pass-box{margin:4px 8px 10px;padding:12px}.pass-acts{gap:6px}.pass-acts button{padding:8px 2px;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -487,7 +522,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.14.0',
+  version: 'V4.14.1',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   // V1.1.1과 같은 브라우저 저장 키를 사용해 같은 기기에서 위치와 기록이 이어집니다.
@@ -570,7 +605,7 @@ const Api = {
 const Store = {
   all: [], byId: new Map(), history: {}, ready: false, error: '',
   flags: load(CFG.keys.flags, {}),
-  prefs: Object.assign({ theme: 'system', examDate: '', typeLevel: 'middle' }, load(CFG.keys.prefs, {})),
+  prefs: Object.assign({ theme: 'system', accent: 'green', examDate: '', typeLevel: 'middle' }, load(CFG.keys.prefs, {})),
   savePrefs() { store(CFG.keys.prefs, this.prefs); }
 };
 const blankHist = () => ({ read: 0, correct: 0, wrong: 0, unanswered: 0, streak: 0, bookmark: false, legacy: false });
@@ -1489,6 +1524,7 @@ const ACT = {
     askRetry('학습리스트 풀기', ids, ch => Side.begin({ kind: 'list', ids, label: '학습리스트' + (f && f !== ALL ? ' · ' + f : '') }, ch)); },
   // ── 내 책상
   theme: v => { Store.prefs.theme = v; Store.savePrefs(); },
+  accent: v => { Store.prefs.accent = v; Store.savePrefs(); },
   'font-size': v => { Store.prefs.fontSize = v; Store.savePrefs(); },
   'focus-mode': v => { Store.prefs.focusMode = v === 'on'; Store.savePrefs(); },
   account: () => { if (window.YG_APP) window.YG_APP.openSetup(); else UI.toast('구글 로그인은 앱(APK)에서 쓸 수 있어요'); },
@@ -1608,6 +1644,7 @@ const UI = {
     const root = $('app'); if (!root) return;
     const de = document.documentElement, pf = Store.prefs;
     de.dataset.theme = pf.theme === 'system' ? '' : pf.theme;
+    de.dataset.accent = pf.accent || 'green';     // 테마 색상 (내 책상 > 화면)
     de.dataset.fs = pf.fontSize || 'm';            // 글자 크기 (내 책상 > 화면)
     de.dataset.calm = pf.focusMode ? '1' : '';     // 집중 모드: 광고·배지 숨김
     let html, cta = '', focus = false;
@@ -1637,11 +1674,13 @@ const UI = {
 
 
 /* ━━ 11-views.js ━━ */
+// ㅇㄴ 임시 로고 (테마 색상을 따라가요). 정식 로고가 나오면 이것만 바꾸면 돼요
+const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--color-brand-default)"/><circle cx="11.5" cy="12" r="5" fill="none" stroke="var(--color-on-brand)" stroke-width="3"/><path d="M18 8v12.5a3 3 0 0 0 3 3h5" fill="none" stroke="var(--color-on-brand)" stroke-width="3" stroke-linecap="round"/></svg>';
 const V = {
   wrongIds() { return Store.all.filter(isWrong).map(q => q.id); },
   bar: (v, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v))}%"></i></div>`,
   top(title, { back = null, right = '', sync = true } = {}) {
-    return `<header class="topbar">${back ? `<button class="icon-btn" data-act="${back}" aria-label="뒤로">${ic('back')}</button>` : ''}<h1>${title}</h1>${right}${sync ? '<button class="sync-chip" data-sync data-act="tab" data-v="desk" aria-label="동기화 상태"></button>' : ''}</header>`;
+    return `<header class="topbar">${back ? `<button class="icon-btn" data-act="${back}" aria-label="뒤로">${ic('back')}</button>` : ''}<h1>${title === '열공노트' ? LOGO : ''}${title}</h1>${right}${sync ? '<button class="sync-chip" data-sync data-act="tab" data-v="desk" aria-label="동기화 상태"></button>' : ''}</header>`;
   },
   loading() { return `${this.top('열공노트')}${UI.slow ? '<div class="banner">구글시트 응답이 늦어지고 있어요. 문제 수가 많으면 처음 한 번은 30초 넘게 걸릴 수 있어요. 계속 이 화면이면 새로고침해 주세요.</div>' : ''}<div class="sk" style="height:132px;margin-top:8px"></div><div class="sk" style="height:96px;margin-top:12px"></div><div class="sk" style="height:220px;margin-top:12px"></div><p class="state" style="padding:16px">문제은행을 불러오는 중이에요</p>`; },
   crash(e) {
@@ -2025,13 +2064,13 @@ const Home = {
       <div class="card state home-empty"><b>공부할 시험을 골라 보세요</b><p class="body-s" style="margin:6px 0 16px">시험을 고르고 학습카드를 만들면 여기서 바로 이어서 공부할 수 있어요.</p>
       <button class="btn primary" data-act="ob-reopen">시험 고르기</button></div>` };
   },
+  // 맨 위 한 줄: 오늘 공부 1분 | 연속 1일 | 손해사정사 D-87 (누르면 시험 관리)
   topLine() {
     const r = DayLog.report(), nx = Shelf.nearest();
-    return `<div class="topline"><span><small>오늘 공부</small><b>${r.min}분</b></span><span><small>연속 학습</small><b>${r.streak}일</b></span>
-      <button data-act="go" data-v="examManage"><small>${nx ? esc(nx.e.name) : '시험일'}</small><b>${nx ? Shelf.ddayText(nx.e) : '설정'}</b></button></div>`;
+    return `<p class="topline">오늘 공부 <b>${r.min}분</b><i>|</i>연속 <b>${r.streak}일</b><i>|</i><button data-act="go" data-v="examManage">${nx ? `${esc(nx.e.name)} <b>${Shelf.ddayText(nx.e)}</b>` : '시험일 <b>설정</b>'}</button></p>`;
   },
   // 광고 보고 1일 받기 배너(제휴 광고가 생기면 열림) · 무료 사용자는 그 아래 광고 자리
-  ad: () => `<button class="ad-reward calm-hide" data-act="ad-reward"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><b>광고 보고 플러스 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 준비 중</span></span><span class="get">받기</span></button>`
+  ad: () => `<button class="ad-reward calm-hide" data-act="ad-reward"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><b>광고 보고 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 준비 중</span></span><span class="get">받기</span></button>`
     + (Plan.plus ? '' : `<div class="ad-banner calm-hide"><span class="caption tert">광고</span><b>무료 버전 광고 자리</b><span class="caption tert">플러스는 광고 없이 공부해요</span></div>`),
   // 홈 큰 카드: 마지막 학습카드 (카드 이름을 누르면 다른 카드로 바꿔요) + 버튼 3개
   hero(c) {
@@ -2231,6 +2270,7 @@ V.cramDone = function () {
 /* ━━ 15-desk-onboard.js ━━ */
 /* ── 15. 내 책상 ─────────────────────────────────────────────────
    계정 / 학습 관리(시험 관리·교재 관리) / 화면(테마·글자 크기·일반/집중 모드) / 기록(교재별 초기화·동기화) / 앱 정보 */
+const ACCENTS = [['green', '녹색'], ['purple', '보라'], ['blue', '파랑'], ['pink', '분홍'], ['orange', '주황']];  // 기본 녹색
 const Admin = { is: () => !LIVE || !!load('yg-app-owner-key', '') };  // 테스트웹·관리자 서버 연결 기기만
 V.desk = function () {
   const pf = Store.prefs, app = window.YG_APP, books = Shelf.data.books;
@@ -2245,8 +2285,9 @@ V.desk = function () {
       <button class="row" data-act="go" data-v="shelf"><span>교재 관리 (책장)</span><span class="muted body-s">교재 ${books.length}권 ${ic('chev', 'tert')}</span></button></div></section>
     <section class="section"><h3>화면</h3><div class="group">
       <div class="row"><span>테마</span>${seg('theme', pf.theme, [['system', '자동'], ['light', '라이트'], ['dark', '다크']])}</div>
-      <div class="row"><span>글자 크기</span>${seg('font-size', pf.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '아주 크게']])}</div>
-      <div class="row"><span>화면 모드<span class="caption tert">집중 모드는 광고·배지를 숨겨요</span></span>${seg('focus-mode', pf.focusMode ? 'on' : 'off', [['off', '일반'], ['on', '집중']])}</div></div></section>
+      <div class="row"><span>테마 색상</span><span class="accents">${ACCENTS.map(([k, l]) => `<button class="acc ${(pf.accent || 'green') === k ? 'on' : ''}" data-act="accent" data-v="${k}" data-accent-dot="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</span></div>
+      <div class="row"><span>글자 크기</span>${seg('font-size', pf.fontSize || 'm', [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '최대']])}</div>
+      <div class="row"><span class="grow"><span>화면 모드</span><span class="caption tert">집중 모드는 광고·배지를 숨겨요</span></span>${seg('focus-mode', pf.focusMode ? 'on' : 'off', [['off', '일반'], ['on', '집중']])}</div></div></section>
     <section class="section"><h3>기록</h3><div class="group">
       <div class="row"><span>교재별 초기화</span><select class="input sm" style="width:auto;max-width:55%" data-act-change="reset-book"><option value="">교재 선택</option>${books.map(b => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('')}</select></div>
       <div class="row"><span>학습 기록</span><span class="body-s muted">${Rec.busy ? '저장 중…' : Rec.error ? '저장 실패 · 다시 시도해 주세요' : LIVE ? (app && app.pending() ? `보낼 기록 ${app.pending()}개` : '동기화됨') : '미리보기 · 이 브라우저'}</span></div>
@@ -2402,7 +2443,7 @@ const Account = {
       <div class="row invite">${ic('gift', 'brand')}<span class="grow"><b>친구 초대 ${esc(Pass.d.code)}</b><span class="caption tert">친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span><button class="btn share" data-act="invite-share">공유</button></div>`;
   },
   acts: (n = 0) => `<button data-act="go" data-v="passView">${ic('clock')}<span>이용 기간</span></button><button data-act="go" data-v="couponView">${ic('ticket')}<span>쿠폰함${n ? ` <i class="cnt">${n}</i>` : ''}</span></button><button data-act="go" data-v="priceView">${ic('card')}<span>요금제</span></button>`,
-  adRow: () => `<div class="card ad-event calm-hide"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><span class="ev-tag">제휴 이벤트</span><b>광고 보고 플러스 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 오늘 0/1</span></span><button class="btn get" data-act="ad-reward">받기</button></div>`,
+  adRow: () => `<div class="card ad-event calm-hide"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><span class="ev-tag">제휴 이벤트</span><b>광고 보고 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 오늘 0/1</span></span><button class="btn get" data-act="ad-reward">받기</button></div>`,
 };
 
 V.passView = function () {

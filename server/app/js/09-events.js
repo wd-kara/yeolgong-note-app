@@ -119,6 +119,7 @@ const ACT = {
     askRetry('학습리스트 풀기', ids, ch => Side.begin({ kind: 'list', ids, label: '학습리스트' + (f && f !== ALL ? ' · ' + f : '') }, ch)); },
   // ── 내 책상
   theme: v => { Store.prefs.theme = v; Store.savePrefs(); },
+  accent: v => { Store.prefs.accent = v; Store.savePrefs(); },
   'font-size': v => { Store.prefs.fontSize = v; Store.savePrefs(); },
   'focus-mode': v => { Store.prefs.focusMode = v === 'on'; Store.savePrefs(); },
   account: () => { if (window.YG_APP) window.YG_APP.openSetup(); else UI.toast('구글 로그인은 앱(APK)에서 쓸 수 있어요'); },
