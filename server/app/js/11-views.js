@@ -51,7 +51,8 @@ const V = {
     const verdict = !reveal ? '' : reading ? `<div class="verdict">${ic('check')} 회독 학습 · 정답 ${label}</div>`
       : sel === null ? `<div class="verdict no">미응답 오답 · 정답 ${label}</div>` : isCorrect(q, sel) ? `<div class="verdict ok">${ic('check')} 정답이에요 · ${label}</div>` : `<div class="verdict no">오답이에요 · 정답은 ${label}</div>`;
     // 해설 = 핵심정리(AI 정리) + 상세해설(교재 원문). 내용이 없는 칸은 제목까지 숨겨요. [해설 다 열어두기/다 닫아두기]로 둘 다 접고 펴요
-    const blocks = [q.summary ? `<section class="xp xp-sum"><h4>핵심정리</h4><div class="in">${esc(q.summary).replace(/\n/g, '<br>')}</div></section>` : '',
+    const notes = [...new Set([q.typeNote, q.summary].map(t => String(t || '').trim()).filter(Boolean))];  // 유형 공통 → 이 문제만
+    const blocks = [notes.length ? `<section class="xp xp-sum"><h4>핵심정리</h4>${notes.map(t => `<div class="in">${esc(t).replace(/\n/g, '<br>')}</div>`).join('')}</section>` : '',
       q.explanationText ? `<section class="xp xp-orig"><h4>상세해설</h4><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${mark(q.explanationText, hl.original)}</div>${q.source ? `<p class="ref">${esc(q.source)}</p>` : ''}</div></section>` : ''].filter(Boolean);
     const expl = show ? blocks.join('') : '';
     const segs = `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span></div>${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;

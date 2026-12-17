@@ -120,7 +120,7 @@ const SHEETS = {
   },
   template() {
     return `<div class="sheet-head"><h2>교재 양식 (CSV)</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
-      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">엑셀 양식에는 열 설명과 예시 문제가 들어 있어요. 첫 줄은 열 이름이에요. 둘째 줄부터 한 줄에 한 문제씩 적고 .csv로 저장해 올리면 돼요. 정답이 여러 개면 "3,4"처럼 적어요. 엑셀로 만들어도 같은 열 이름이면 돼요.<br><b>유형별 핵심정리</b>는 엑셀 양식의 '핵심정리' 탭에 적고 .xlsx 그대로 올려 주세요(구글 시트도 돼요). CSV는 탭이 하나뿐이라, CSV에서는 문제 줄에 '핵심정리' 열을 더해 적어요.</p>
+      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">엑셀 양식에는 열 설명과 예시 문제가 들어 있어요. 첫 줄은 열 이름이에요. 둘째 줄부터 한 줄에 한 문제씩 적고 .csv로 저장해 올리면 돼요. 정답이 여러 개면 "3,4"처럼 적어요. 엑셀로 만들어도 같은 열 이름이면 돼요.<br><b>핵심정리</b>: 문제 줄의 '핵심정리' 칸은 그 문제에만, 엑셀 양식 '핵심정리' 탭(유형별)은 그 유형 문제 모두에 나와요. 이론학습에는 유형마다 하나씩 보여요. 탭은 .xlsx·구글 시트에서만 돼요.</p>
       <textarea class="input" readonly style="height:140px;padding:10px;font-size:12px;line-height:18px">${esc(UI.sheet.csv)}</textarea></div>
       <div class="sheet-foot"><button class="btn secondary l" data-act="tpl-copy">복사</button><button class="btn secondary l" data-act="tpl-file" data-v="csv">CSV 받기</button><button class="btn primary l" data-act="tpl-file" data-v="xlsx">엑셀 받기</button></div>`;
   },

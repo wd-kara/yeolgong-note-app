@@ -1048,7 +1048,7 @@ function applyNotes_(qs, rows) {
   const notes = notesList_(rows); if (!notes.length) return qs;
   for (const q of qs) {
     const hit = notes.map((n, i) => [n, i]).filter(([n]) => n.topic === String(q.topic || '').trim() && (!n.middle || n.middle === q.categoryMiddle) && (!n.large || n.large === q.categoryLarge));
-    if (hit.length) { q.summary = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
+    if (hit.length) { q.typeNote = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
   }
   return qs;
 }

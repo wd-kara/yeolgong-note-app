@@ -87,3 +87,4 @@
 .wk-bars span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}.wk-bars i{width:100%;max-width:22px;border-radius:6px 6px 2px 2px;background:var(--color-brand-subtle,#DCE6FF)}.wk-bars .today i{background:var(--color-brand-default)}.wk-bars small{font-size:11px;color:var(--color-text-tertiary)}
 .quick-links{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.quick-links .card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;font-size:13px}.quick-links svg{color:var(--color-brand-default)}
 .row>.grow{display:flex;flex-direction:column;min-width:0}.row>.grow>.caption{margin-top:1px}.cp-days{flex:none}.row.invite{gap:10px;padding-top:12px}
+.xp .in+.in{margin-top:8px;padding-top:8px;border-top:1px dashed var(--color-border-default)}

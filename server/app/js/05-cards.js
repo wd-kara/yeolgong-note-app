@@ -44,7 +44,7 @@ const Cards = {
     const done = s ? (s.study === 'reading' ? s.reads.length : Object.keys(s.answers).length) : 0;
     return { n: qs.length, rate: co + w ? pct(co, co + w) : null, wrongs: qs.filter(isWrong).length, pos: s ? Math.min(s.pos, s.ids.length) : 0, total: s ? s.ids.length : this.pool(c).length, done, finished: !!s && s.pos >= s.ids.length, round: c.round || 1 };
   },
-  hasSummary(c) { return this.base(c).some(q => q.summary); },
+  hasSummary(c) { return this.base(c).some(hasNote); },
   touch(id) { const c = this.get(id); if (c) c.at = Date.now(); Prog.state.last = id; },
   last() { const c = this.get(Prog.state.last); return c || [...this.list].sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null; },
   // 저장 (새 카드면 id·생성 시각을 붙여요)

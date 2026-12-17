@@ -205,7 +205,8 @@ const Importer = {
   },
   json(text) { const j = JSON.parse(text.replace(/^﻿/, '')); const list = Array.isArray(j) ? j : j.questions; if (!Array.isArray(list)) throw Error('JSON에 문제 목록(questions)이 없어요.'); return list; },
   /* V4.14 핵심정리 탭 (유형별 정리): 열 = 대분류 | 중분류 | 유형 | 핵심정리 (대·중분류는 선택, 한 유형에 여러 줄 가능)
-     문제의 '유형' 이름으로 찾아 그 유형 문제마다 q.summary로 붙여요. 탭에 적은 순서 = 이론학습 순서(q.noteOrder). 서버 applyNotes_와 같은 규칙 */
+     문제의 '유형' 이름으로 찾아 그 유형 문제마다 q.typeNote(유형 공통)로 붙여요. 탭에 적은 순서 = 이론학습 순서(q.noteOrder). 서버 applyNotes_와 같은 규칙
+     문제 줄의 '핵심정리' 칸(q.summary)은 그 문제에만 나오는 정리예요. 둘 다 있으면 풀이 화면에 둘 다 보여요 (2026-12-18 결정) */
   notes(rows) {
     if (!rows || rows.length < 2) return [];
     const h = rows[0].map(x => String(x).trim().toLowerCase()), f = names => h.findIndex(x => names.includes(x));
@@ -217,7 +218,7 @@ const Importer = {
     const notes = this.notes(rows); if (!notes.length) return qs;
     for (const q of qs) {
       const hit = notes.map((n, i) => [n, i]).filter(([n]) => n.topic === String(q.topic || '').trim() && (!n.middle || n.middle === q.categoryMiddle) && (!n.large || n.large === q.categoryLarge));
-      if (hit.length) { q.summary = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
+      if (hit.length) { q.typeNote = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
     }
     return qs;
   },
@@ -242,7 +243,7 @@ const Importer = {
         ok.push({ id: String(r.id || i + 1), subject: String(r.subject).trim(), year: Number(r.year) || yr, exam: Number(r.exam) || 1, number: Number(r.number) || i + 1,
           topic: String(r.topic || ''), categoryLarge: String(r.categoryLarge || '미분류'), categoryMiddle: String(r.categoryMiddle || '미분류'),
           question: String(r.question).trim(), ...shape,
-          reference: String(r.reference || ''), source: String(r.source || ''), explanationText: String(r.explanationText || ''), summary: String(r.summary || '').trim(), ...(r.noteOrder != null ? { noteOrder: +r.noteOrder } : {}), keywords: jsonish(r.keywords, []), highlights: jsonish(r.highlights, {}) });
+          reference: String(r.reference || ''), source: String(r.source || ''), explanationText: String(r.explanationText || ''), summary: String(r.summary || '').trim(), ...(r.typeNote ? { typeNote: String(r.typeNote) } : {}), ...(r.noteOrder != null ? { noteOrder: +r.noteOrder } : {}), keywords: jsonish(r.keywords, []), highlights: jsonish(r.highlights, {}) });
       } catch (e) { errors.push(`${i + 2}번째 줄: ${e.message}`); }
     });
     return { ok, errors };
@@ -259,12 +260,12 @@ const Importer = {
   async read(file) { return this.fromBytes(file.name, new Uint8Array(await file.arrayBuffer())); },
   text(t) { t = String(t || '').trim(); if (!t) throw Error('붙여 넣은 내용이 없어요.'); return this.normalize(t[0] === '[' || t[0] === '{' ? this.json(t) : this.csv(t)); },
   template() {
+    // 핵심정리 = 이 문제에만 나오는 정리(선택). 유형 공통 정리는 엑셀 양식의 '핵심정리' 탭에(이론학습에는 유형마다 하나씩).
     // 상세해설 = 교재 원문 해설, 해설1~5 = 선지(보기)별 해설(함정 포인트도 여기에). 쓰지 않는 칸은 비워 두면 돼요.
-    // 유형별 핵심정리는 엑셀 양식의 '핵심정리' 탭에 적어요(CSV는 탭이 없어서 이 파일에는 없어요).
-    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '상세해설', '해설1', '해설2', '해설3', '해설4', '해설5', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
-    const ex = [['보험업법', '보험업법상 보험회사에 관한 설명으로 옳은 것은? (4지선다: 보기5·해설5는 비워 두기)', '첫 번째 보기', '두 번째 보기', '세 번째 보기', '네 번째 보기', '', '3', '교재에 실린 해설 원문을 그대로', '①이 틀린 이유', '②가 틀린 이유', '③이 맞는 이유', '④가 틀린 이유', '', '2024', '47', '1', '보험업', '보험회사', '자본금', 'A001'],
-      ['보험업법', '5지선다 예시: 옳지 않은 것은?', '보기 1', '보기 2', '보기 3', '보기 4', '보기 5', '5', '', '보기1 해설', '보기2 해설', '보기3 해설', '보기4 해설', '보기5 해설', '2024', '47', '2', '보험업', '보험회사', '', 'A002'],
-      ['보험업법', '주관식 예시: 보험업법상 보험회사의 최저 자본금은? (보기 칸을 모두 비우면 주관식, 정답이 여러 개면 | 로 구분)', '', '', '', '', '', '300억원|300억', '주관식은 상세해설 칸만 써도 돼요', '', '', '', '', '', '2024', '47', '3', '보험업', '보험회사', '', 'A003']];
+    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '핵심정리', '상세해설', '해설1', '해설2', '해설3', '해설4', '해설5', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
+    const ex = [['보험업법', '보험업법상 보험회사에 관한 설명으로 옳은 것은? (4지선다: 보기5·해설5는 비워 두기)', '첫 번째 보기', '두 번째 보기', '세 번째 보기', '네 번째 보기', '', '3', '이 문제에만 나오는 정리 (선택)', '교재에 실린 해설 원문을 그대로', '①이 틀린 이유', '②가 틀린 이유', '③이 맞는 이유', '④가 틀린 이유', '', '2024', '47', '1', '보험업', '보험회사', '자본금', 'A001'],
+      ['보험업법', '5지선다 예시: 옳지 않은 것은?', '보기 1', '보기 2', '보기 3', '보기 4', '보기 5', '5', '', '', '보기1 해설', '보기2 해설', '보기3 해설', '보기4 해설', '보기5 해설', '2024', '47', '2', '보험업', '보험회사', '', 'A002'],
+      ['보험업법', '주관식 예시: 보험업법상 보험회사의 최저 자본금은? (보기 칸을 모두 비우면 주관식, 정답이 여러 개면 | 로 구분)', '', '', '', '', '', '300억원|300억', '', '주관식은 상세해설 칸만 써도 돼요', '', '', '', '', '', '2024', '47', '3', '보험업', '보험회사', '', 'A003']];
     const csv = [head, ...ex].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     return '\uFEFF' + csv;  // BOM: 엑셀에서 한글이 깨지지 않게
   }
