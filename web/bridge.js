@@ -230,16 +230,31 @@ function flush() {
 const flushQuiet = () => flush().catch(() => {});
 
 /* ── 7. 화면이 부르는 함수 (이름·응답 형식은 Code.gs와 동일) ── */
+// 기기에 문제가 있으면 바로 화면을 열고(서버를 기다리지 않음), 최신 문제·기록은 뒤에서 받아 'yg-data-updated'로 알려요
 async function getStudyDataV4(legacyIds) {
   const local = await readQuestions();
-  if (local) byId = new Map(local.questions.map(q => [q.id, q]));
+  if (local && local.questions && local.questions.length) {
+    byId = new Map(local.questions.map(q => [q.id, q]));
+    setTimeout(() => refreshInBackground(legacyIds, local), 300);
+    return JSON.stringify({ questions: local.questions, history: viewHistory(), plan: ls.get(K.planQ, null) || ls.get(K.plan, null) });
+  }
+  return loadFromServer(legacyIds, local);
+}
+async function refreshInBackground(legacyIds, local) {
+  try {
+    const before = JSON.stringify(viewHistory()), r = JSON.parse(await loadFromServer(legacyIds, local, true));
+    const changedQ = r.qverChanged, changedH = JSON.stringify(r.history) !== before;
+    if (changedQ || changedH) window.dispatchEvent(new CustomEvent('yg-data-updated', { detail: { questions: changedQ ? r.questions : null, history: r.history, plan: r.plan } }));
+  } catch (e) { /* 오프라인 등: 기기 데이터로 계속 */ }
+}
+async function loadFromServer(legacyIds, local, quiet) {
   await flushQuiet();
   let r = null, err = null;
   try { r = await backend().load(legacyIds || [], local && local.qver || ''); err = r.error || null; } catch (e) { err = e; }
   let questions = r && r.questions;
   if (questions) {
     await writeQuestions({ qver: r.qver, savedAt: Date.now(), questions });
-    if (local) toast(`문제 ${questions.length}개를 최신으로 내려받았어요`);
+    if (local && !quiet) toast(`문제 ${questions.length}개를 최신으로 내려받았어요`);
   } else if (local) questions = local.questions;
   if (!questions) {
     status(err && err.offline ? 'offline' : 'error');
@@ -251,7 +266,7 @@ async function getStudyDataV4(legacyIds) {
   const plan = ls.get(K.planQ, null) || (r && r.plan) || ls.get(K.plan, null);
   ls.set(K.plan, plan);
   if (err) { lastError = err.message; status(err.offline ? 'offline' : 'error'); } else status('online');
-  return JSON.stringify({ questions, history: viewHistory(), plan });
+  return JSON.stringify({ questions, history: viewHistory(), plan, qverChanged: !!(r && r.questions) });
 }
 // 기록은 기기에 먼저 저장하고 바로 반영 → 화면이 서버 응답을 기다리지 않아 빠릅니다.
 async function recordStudyV4(event) {

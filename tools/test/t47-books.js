@@ -121,7 +121,7 @@ const by = (list, t) => list.find(b => b.title === t);
   check('shelf default cover', !!cardOf('민법 기초 (개정판)').querySelector('.cover:not(.img) i') && /--c:#/.test(cardOf('민법 기초 (개정판)').querySelector('.cover').getAttribute('style')));
   const snap = n => { if (process.env.SNAP) fs.writeFileSync(path.join(process.env.SNAP, n + '.html'), '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '')); };
   snap('shelf'); Y.UI.shelfEdit = true; Y.UI.render(); snap('shelf-edit'); Y.UI.shelfEdit = false; Y.UI.go('storeView'); Y.UI.render(); snap('store');
-  check('home row covers', (() => { Y.UI.go('home'); Y.UI.render(); snap('home'); return w.document.querySelectorAll('.book-mini .cover').length >= 3; })());
+  check('home row covers', (() => { w.localStorage.setItem('yeolgong-onboard-v1', 'true'); Y.UI.go('home'); Y.UI.render(); snap('home'); return w.document.querySelectorAll('.book-mini .cover').length >= 3; })());
   // 내 표지는 서버 업데이트로 덮어쓰지 않음
   Y.Covers.set(bu.id, 'data:image/jpeg;base64,TUlORQ==', 'user'); GAS.touch('sh-bu');
   Y.Catalog.list = null; await Y.Catalog.fetch(); Y.UI.go('storeView'); Y.UI.render(); await sleep(50);

@@ -83,8 +83,8 @@ async function open(storage) {
 const dump = w => Object.fromEntries(Object.keys(w.localStorage).map(k => [k, w.localStorage.getItem(k)]));
 const check = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + name, extra);
 (async () => {
-  let d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1' }); authState.granted = true; d.window.close();
-  d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1' }); let w = d.window, Y = w.YG; await sleep(300);
+  let d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1', 'yeolgong-v4-prefs': '{}' }); authState.granted = true; d.window.close();
+  d = await open({ 'yg-cloud-email': '"kim@gmail.com"', 'yg-app-login-asked': '1', 'yeolgong-v4-prefs': '{}' }); let w = d.window, Y = w.YG; await sleep(300);
   check('boot', Y.Store.all.length === 12, Y.Store.all.length);
   const T = () => w.document.getElementById('app').textContent.replace(/\s+/g, ' ');
   const sheetId = () => Object.keys(sheetRows)[0];
@@ -96,7 +96,7 @@ const check = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n
   check('key 5 picks', Y.UI.pick === 5, Y.UI.pick);
   w.document.querySelector('[data-act=check]').click(); await sleep(300);
   check('5th correct', /정답이에요/.test(T()) && /⑤/.test(T()), T().slice(0, 300));
-  check('5 explanations', w.document.querySelectorAll('.exrow').length === 5);
+  check('5 explanations', w.document.querySelectorAll('.optx').length === 5);
   const r5 = sheetRows[sheetId()].find(r => r[2] === 'T5'); check('5-choice row', r5 && r5[4] === 'correct', JSON.stringify(r5));
   // 주관식: 자동 채점
   w.document.querySelector('[data-act=next]')?.click(); Y.Free.jumpTo('TS'); Y.UI.go('solve', { runner: 'free' }); Y.UI.render(); await sleep(50);
