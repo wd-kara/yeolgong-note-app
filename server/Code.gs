@@ -1,4 +1,4 @@
-// 열공노트 문제은행 | Release V4.14.3 (전체 초기화·카드 추가 중 교재 추가 수정 · 학습카드 개편 · 핵심정리 탭 · 테마 색상 · 교재 눌러 학습카드 만들기 · 목표 회독)
+// 열공노트 문제은행 | Release V4.14.4 (교재 폴더에 엑셀 파일 그대로 · 전체 초기화·카드 추가 중 교재 추가 수정 · 학습카드 개편 · 핵심정리 탭 · 테마 색상 · 교재 눌러 학습카드 만들기 · 목표 회독)
 // V4.7.0: 드라이브 폴더에 교재 시트(+표지 이미지)를 넣으면 앱 '열공노트 교재 받기'에 자동으로 나와요. 설명은 아래 'V4.7.0 교재 폴더' 참고.
 //         처음 한 번 편집기에서 setupBooksFolder 실행(폴더 만들기 + 드라이브 권한 승인) 후 새 버전으로 배포하세요.
 // V4.6.0: Questions 시트에 option5·explanation5 열을 추가하면 5지선다를 쓸 수 있어요(열이 없어도 기존 4지선다는 그대로).
@@ -978,13 +978,64 @@ function setupBooksFolder() {
 const bookBase_ = n => String(n).replace(/\.[a-z0-9]{2,5}$/i, '').trim().toLowerCase();
 const bookTitle_ = n => String(n).replace(/^\d{1,3}\s*[._)\]-]\s*/, '').trim() || String(n);
 const hiddenName_ = n => /^_/.test(String(n).trim());
+// ── V4.14.4 엑셀(.xlsx) 교재: 구글 시트로 바꾸지 않아도 교재 폴더에 그대로 넣으면 읽어요 ──
+// 엑셀 파일을 풀어(xlsx = zip) 탭 이름·칸 글자만 읽고, 구글 시트와 같은 모양(getSheets/getRange…)으로 돌려줘요.
+const XLSX_MIME_ = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const isXlsx_ = f => f.getMimeType() === XLSX_MIME_ || /\.xlsx$/i.test(f.getName());
+function openBook_(file) { return isXlsx_(file) ? xlsxBook_(file.getBlob()) : SpreadsheetApp.openById(file.getId()); }
+const XML_ENT_ = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const xmlText_ = s => String(s).replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (e in XML_ENT_ ? XML_ENT_[e] : m));
+const xmlAttr_ = (tag, name) => { const m = new RegExp('\\s' + name + '="([^"]*)"').exec(tag); return m ? xmlText_(m[1]) : ''; };
+// <t> 글자만 이어 붙여요 (읽는 법 표시 rPh는 빼고)
+const xmlTs_ = x => { let o = ''; String(x || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, (m, t) => { o += xmlText_(t); return m; }); return o; };
+const colIndex_ = ref => { let n = 0; for (const ch of String(ref).replace(/\d+$/, '').toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+const cellText_ = (type, v) => {
+  if (type === 'b') return v === '1' ? 'TRUE' : 'FALSE';
+  if (type === 'str' || type === 'e' || type === 's') return v;
+  if (v === '' || isNaN(Number(v))) return v;
+  const n = Number(v); return Number.isInteger(n) ? String(n) : String(Number(n.toPrecision(12)));
+};
+function xlsxBook_(blob) {
+  const files = {};
+  Utilities.unzip(blob.setContentType('application/zip')).forEach(b => { files[String(b.getName()).replace(/^\//, '')] = b; });
+  const text = name => files[name] ? files[name].getDataAsString('UTF-8') : '';
+  if (!files['xl/workbook.xml']) throw Error('엑셀(.xlsx) 파일을 읽을 수 없어요');
+  const shared = []; text('xl/sharedStrings.xml').replace(/<si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/si>)/g, (m, x) => { shared.push(xmlTs_(x)); return m; });
+  const rels = {}; text('xl/_rels/workbook.xml.rels').replace(/<Relationship\b[^>]*>/g, m => { const t = xmlAttr_(m, 'Target').replace(/^\//, ''); rels[xmlAttr_(m, 'Id')] = /^xl\//.test(t) ? t : 'xl/' + t; return m; });
+  const tabs = []; text('xl/workbook.xml').replace(/<sheet\b[^>]*>/g, m => { tabs.push({ name: xmlAttr_(m, 'name'), path: rels[xmlAttr_(m, 'r:id')] }); return m; });
+  return { getSheets: () => tabs.map(t => xlsxTab_(t.name, text(t.path), shared)) };
+}
+function xlsxTab_(name, xml, shared) {
+  const grid = []; let width = 0, rowNo = 0;
+  xml.replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, (m, attrs, inner) => {
+    rowNo = Number(xmlAttr_(' ' + attrs, 'r')) || rowNo + 1;
+    const row = []; let col = -1;
+    String(inner || '').replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (m2, a, body) => {
+      const ref = xmlAttr_(' ' + a, 'r'); col = ref ? colIndex_(ref) : col + 1;
+      const type = xmlAttr_(' ' + a, 't'), vm = /<v>([\s\S]*?)<\/v>/.exec(body || ''), v = vm ? xmlText_(vm[1]) : '';
+      const val = type === 'inlineStr' ? xmlTs_(body) : type === 's' ? (shared[Number(v)] || '') : cellText_(type, v);
+      if (val !== '') { row[col] = val; width = Math.max(width, col + 1); }
+      return m2;
+    });
+    if (row.length) grid[rowNo - 1] = row;
+    return m;
+  });
+  const last = grid.length;
+  return {
+    getName: () => name, getLastRow: () => last, getLastColumn: () => last ? width : 0,
+    getRange: (r, c, nr, nc) => ({ getDisplayValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const row = grid[r - 1 + i]; const x = row && row[c - 1 + j]; return x === undefined ? '' : String(x); })) })
+  };
+}
 function folderItems_(folder) {
   const sheets = [], images = [], folders = [];
   for (const it = folder.getFiles(); it.hasNext();) {
     const f = it.next(); if (hiddenName_(f.getName())) continue;
     const t = f.getMimeType();
-    if (t === MimeType.GOOGLE_SHEETS) sheets.push(f); else if (/^image\//.test(t)) images.push(f);
+    if (t === MimeType.GOOGLE_SHEETS || isXlsx_(f)) sheets.push(f); else if (/^image\//.test(t)) images.push(f);
   }
+  // 같은 이름의 구글 시트와 엑셀 파일이 같이 있으면 구글 시트만 (변환해 둔 경우 두 번 안 나오게)
+  const gs = new Set(sheets.filter(f => !isXlsx_(f)).map(f => bookBase_(f.getName())));
+  for (let i = sheets.length - 1; i >= 0; i--) if (isXlsx_(sheets[i]) && gs.has(bookBase_(sheets[i].getName()))) sheets.splice(i, 1);
   for (const it = folder.getFolders(); it.hasNext();) { const d = it.next(); if (!hiddenName_(d.getName())) folders.push(d); }
   const byName = (a, b) => a.getName().localeCompare(b.getName(), 'ko', { numeric: true });
   return { sheets: sheets.sort(byName), images, folders: folders.sort(byName) };
@@ -1070,7 +1121,7 @@ function bookInfo_(ss) {
 // 문제 수 + 교재정보 (시트를 열어야 해서 수정 시각별로 6시간 저장해 둡니다)
 function folderBookMeta_(b) {
   return JSON.parse(cached_('meta:' + b.file.getId() + ':' + b.file.getLastUpdated().getTime(), () => {
-    const ss = SpreadsheetApp.openById(b.file.getId());
+    const ss = openBook_(b.file);
     return JSON.stringify({ count: tabRows_(ss.getSheets()[0]).length - 1, ...bookInfo_(ss) });
   }));
 }
@@ -1094,7 +1145,7 @@ function getBookV4(id) {
   if (id.startsWith('ygn-f-')) {   // 교재 폴더 안의 시트만 내려 줍니다 (다른 파일 id로는 못 읽어요)
     const b = folderBooks_().find(x => x.id === id);
     if (!b) throw Error('교재를 찾을 수 없어요. 교재 폴더에서 옮겨졌거나 숨겨졌을 수 있어요.');
-    const ss = SpreadsheetApp.openById(b.file.getId()), info = bookInfo_(ss);
+    const ss = openBook_(b.file), info = bookInfo_(ss);
     return JSON.stringify({ id, title: info.title || b.title, desc: info.desc || '', ver: folderBookVer_(b), cover: coverData_(b.cover), rows: tabRows_(ss.getSheets()[0]), notes: notesRows_(ss) });
   }
   const b = catalogRows_().find(x => 'ygn-' + x.id === id);
