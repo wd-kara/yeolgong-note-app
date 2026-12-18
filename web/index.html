@@ -516,6 +516,23 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* 핵심이론 강조 (**글**) */
 .xp-sum .key, .th-note .key { color: var(--color-brand-default); font-weight: 700; }
 .xp-sum .sub, .th-note .sub { color: var(--color-text-primary); font-weight: 800; }
+
+/* 친구 초대 칸 (V4.14.5): 코드 줄 + [카톡 공유][텍스트 복사] 두 버튼, 넉넉한 간격 */
+.invite-box{margin-top:14px;padding:16px 0 4px;border-top:1px solid var(--color-border-default)}
+.card.invite-box{margin-top:12px;padding:18px 16px;border-top:0}
+.inv-head{display:flex;align-items:center;gap:12px;text-align:left}
+.inv-head>.ic{flex:none;width:22px;height:22px}
+.inv-t{display:flex;flex-direction:column;min-width:0;flex:1}.inv-t>.caption{margin-top:4px}
+.invite-acts{display:flex;gap:8px;margin-top:14px}
+.invite-acts .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px;border-radius:12px;font-weight:700}
+.invite-acts .btn .ic{width:18px;height:18px}
+.invite-acts .btn.share{background:var(--color-brand-default);color:#fff;border:0;border-radius:12px;padding:11px 10px}
+.invite-acts .btn.copy{background:var(--color-brand-subtle);color:var(--color-brand-default);border:0}
+/* 교재 탭 · 교재 찾기 (V4.14.6) */
+.find-search{position:relative;margin-bottom:10px}.find-search>.ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;pointer-events:none}
+.find-search .input{padding-left:38px;width:100%}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.th-meta{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:8px;margin:0 0 4px}.th-meta>.caption{min-width:0;flex:1}.th-meta>.chip{flex:none}
 </style>
 </head>
 <body>
@@ -534,7 +551,7 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.14.4',
+  version: 'V4.14.8',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   // V1.1.1과 같은 브라우저 저장 키를 사용해 같은 기기에서 위치와 기록이 이어집니다.
@@ -1015,7 +1032,7 @@ const Catalog = {
     }
     const r = !LIVE && window.YG_DEMO_BOOKS && window.YG_DEMO_BOOKS[item.id] || await Api.call('getBook', item.id), n = Importer.normalize(Importer.table(r.rows)); Importer.applyNotes(n.ok, r.notes);
     if (!n.ok.length) throw Error('교재에 읽을 수 있는 문제가 없어요. ' + (n.errors[0] || ''));
-    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: r.ver, desc: r.desc || item.desc });
+    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: item.ver || r.ver, desc: r.desc || item.desc });
     if ('cover' in r) Covers.fromServer(item.id, r.cover);
     return { count: n.ok.length, errors: n.errors.length };
   }
@@ -1678,9 +1695,11 @@ const ICON = {
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="${n === 'star' && cls.includes('fill') ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 ICON.study = ICON.question;
-const TABS = [['home', '홈'], ['study', '학습카드'], ['desk', '내 책상']];
+const TABS = [['home', '홈'], ['study', '학습카드'], ['shelf', '교재'], ['desk', '내 책상']];
+ICON.search = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>';
+ICON.shelf = '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.8-1 2.2 15.5-3.8 1z"/>';
 // 화면 → 하단 탭 (여기 없는 화면은 홈)
-const TAB_OF = { home: 'home', weak: 'home', study: 'study', cardEdit: 'study', solve: 'study', wrong: 'study', stats: 'study', desk: 'desk', examManage: 'desk', shelf: 'desk', storeView: 'desk', driveView: 'desk', phoneImport: 'desk', passView: 'desk', couponView: 'desk', priceView: 'desk', helpView: 'desk' };
+const TAB_OF = { home: 'home', weak: 'home', study: 'study', cardEdit: 'study', solve: 'study', wrong: 'study', stats: 'study', desk: 'desk', examManage: 'desk', shelf: 'shelf', storeView: 'shelf', driveView: 'shelf', phoneImport: 'shelf', passView: 'desk', couponView: 'desk', priceView: 'desk', helpView: 'desk' };
 
 const UI = {
   view: 'home', p: {}, sheet: null, pick: null, override: null, toastMsg: null, toastAct: null, toastTimer: null, edit: false, wtab: 'wrong', wsub: ALL, retryChange: false,
@@ -1918,13 +1937,46 @@ const SV = {
       <p class="note">과목은 교재 파일의 "과목" 칸에서 자동으로 나뉘어요. 시험에서 교재를 빼도 책장에서는 지워지지 않아요.</p>`,
       cta: `<button class="btn primary l" data-act="exam-edit" data-v="">+ 새 시험 추가</button>` };
   },
+  /* 교재 탭 (V4.14.6): [내 책장 | 교재 찾기]. 내 책장 = 받은 교재, 교재 찾기 = 열공노트 교재 + 공개 교재(준비 중) */
   shelf() {
+    const t = UI.booksTab || 'mine', mine = t === 'mine';
+    const seg = `<div class="seg" style="margin-bottom:14px">${[['mine', `내 책장 ${Shelf.data.books.length}`], ['find', '교재 찾기']].map(([k, l]) => `<button data-act="books-tab" data-v="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const top = this.top('교재', { sync: false, right: mine ? `<button class="link" data-act="shelf-edit" style="padding:0 8px">${UI.shelfEdit ? '완료' : '편집'}</button>` : '' });
+    if (!mine) return { html: `${top}${seg}${this.findBody()}` };
     const f = UI.shelfFilter || 'all', bs = Shelf.data.books.filter(b => f === 'all' || b.source === f);
-    return { html: `${this.top('책장', { back: 'go-desk', sync: false, right: `<button class="link" data-act="shelf-edit" style="padding:0 8px">${UI.shelfEdit ? '완료' : '편집'}</button>` })}
+    return { html: `${top}${seg}
       <div class="chips scroll">${[['all', '전체'], ['ygn', '열공노트'], ['drive', '구글 시트'], ['phone', '휴대폰']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="shelf-filter" data-v="${k}">${l}</button>`).join('')}</div>
-      ${bs.length ? `<div class="book-grid">${bs.map(b => this.bookCard(b)).join('')}</div>` : '<p class="state">이 방식으로 추가한 교재가 없어요.</p>'}
+      ${bs.length ? `<div class="book-grid">${bs.map(b => this.bookCard(b)).join('')}</div>` : Shelf.data.books.length ? '<p class="state">이 방식으로 추가한 교재가 없어요.</p>' : '<div class="card state"><b>책장이 비어 있어요</b><p class="body-s" style="margin-top:6px">교재 찾기에서 열공노트 교재를 받거나, 내 파일로 교재를 추가해 보세요.</p><button class="btn secondary" data-act="books-tab" data-v="find" style="margin-top:10px">교재 찾기</button></div>'}
       <p class="note">${UI.shelfEdit ? '표지를 눌러 휴대폰 사진으로 바꿀 수 있어요. ' : ''}교재를 지우면 이 기기의 교재 사본이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.</p>`,
       cta: `<button class="btn primary l" data-act="sheet-open" data-v="addbook">+ 교재 추가</button>` };
+  },
+  // 교재 찾기: 검색 + 분류 칩 + 열공노트 교재 목록 + 공개 교재·학원 제휴 자리 (교재 탭과 '열공노트 교재 받기' 화면이 같이 써요)
+  findBody() {
+    const C = Catalog;
+    if (!C.list && !C.loading && !C.error) setTimeout(() => C.fetch().then(() => UI.render()), 0);
+    const all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
+    const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
+    const cats = Object.keys(ObExam.CATS).filter(k => all.some(c => catOf(c) === k));
+    const hit = all.filter(c => (!cat || catOf(c) === cat) && (!q || [c.title, c.exam, c.desc].join(' ').toLowerCase().includes(q)));
+    return `<div class="find-search">${ic('search', 'tert')}<input class="input" id="find-q" type="search" placeholder="교재 · 시험 이름으로 찾기" value="${esc(UI.findQ || '')}" autocomplete="off"></div>
+      ${cats.length > 1 ? `<div class="chips scroll">${[['', '전체'], ...cats.map(k => [k, k])].map(([k, l]) => `<button class="chip ${cat === k ? 'on' : ''}" data-act="find-cat" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
+      <div class="sec-head"><h3>열공노트 교재 <em>${hit.length}</em></h3></div>
+      ${C.loading && !C.list ? '<p class="state">교재 목록을 불러오는 중…</p>' : ''}
+      ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
+      ${hit.map(c => this.storeItem(c)).join('')}
+      ${C.list && !hit.length ? `<p class="state">${all.length ? '찾는 교재가 없어요.' : '아직 제공하는 교재가 없어요.'}</p>` : ''}
+      <div class="sec-head"><h3>공개 교재</h3><span class="caption tert">준비 중</span></div>
+      <div class="card state"><b>다른 사용자가 공개한 교재</b><p class="body-s" style="margin-top:6px">내가 만든 교재를 공개하고, 다른 사람이 공개한 교재를 받아 볼 수 있게 할 예정이에요.</p></div>
+      <div class="sec-head"><h3>학원 제휴 교재</h3><span class="caption tert">준비 중</span></div>
+      <div class="card state"><b>제휴 학원의 문제집</b><p class="body-s" style="margin-top:6px">구매하면 바로 책장에 들어오게 할 예정이에요.</p></div>
+      <p class="note">교재나 표지가 바뀌면 '업데이트'가 떠요. 받은 교재는 내 책장에 들어가요.</p>`;
+  },
+  storeItem(c) {
+    const id = c.builtin ? BUILTIN_BOOK : c.id, have = Shelf.book(id), busy = UI.storeBusy === c.id;
+    const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
+    const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
+    const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
+    return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', c.cover || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">문제 ${Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
   },
   bookCard(b) {
     const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
@@ -1935,25 +1987,9 @@ const SV = {
       ${ed && Covers.mine(b.id) ? `<button class="cv-reset" data-act="cover-reset" data-v="${esc(b.id)}">${b.source === 'ygn' && !b.builtin ? '열공노트 표지로' : '기본 표지로'}</button>` : ''}
       ${ed ? `<button class="del" data-act="book-del" data-v="${b.id}" aria-label="${esc(b.title)} 삭제">−</button>` : ''}</div>`;
   },
+  // 학습카드·첫 실행에서 연 '열공노트 교재 받기' 화면 (교재 탭의 교재 찾기와 같은 내용, 뒤로 가면 연 곳으로)
   storeView() {
-    const tab = UI.storeTab || 'ygn', C = Catalog;
-    if (tab === 'ygn' && !C.list && !C.loading && !C.error) setTimeout(() => C.fetch().then(() => UI.render()), 0);
-    const item = c => {
-      const id = c.builtin ? BUILTIN_BOOK : c.id, have = Shelf.book(id), busy = UI.storeBusy === c.id;
-      const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
-      const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
-      const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
-      return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', c.cover || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.desc ? esc(c.desc) + ' · ' : ''}문제 ${Number(count || 0).toLocaleString()}</span><span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
-    };
-    const list = C.list || [];
-    return { html: `${this.top('열공노트 교재', { back: 'go-shelf', sync: false })}
-      <div class="seg" style="margin-bottom:16px">${[['ygn', '열공노트 교재'], ['academy', '학원 제휴']].map(([k, l]) => `<button data-act="store-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      ${tab === 'ygn' ? `${C.loading && !C.list ? '<p class="state">교재 목록을 불러오는 중…</p>' : ''}
-        ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
-        ${list.map(item).join('')}
-        ${C.list && !list.length ? '<p class="state">아직 제공하는 교재가 없어요.</p>' : ''}
-        <p class="note">열공노트가 드라이브 교재 폴더에 올린 교재예요. 교재나 표지가 바뀌면 여기에 '업데이트'가 떠요.</p>`
-        : `<div class="card state"><b>학원 제휴 교재는 준비 중이에요</b><p class="body-s" style="margin-top:6px">제휴 학원의 문제집을 구매해 바로 책장에 넣을 수 있게 할 예정이에요.</p></div>`}` };
+    return { html: `${this.top('교재 찾기', { back: 'go-shelf', sync: false })}${this.findBody()}` };
   },
   driveView() {
     const m = UI.imp && UI.imp.from === 'drive' ? UI.imp : null;
@@ -2000,7 +2036,7 @@ const SHEETS = {
   addbook() {
     return `<div class="sheet-head"><h2>교재 추가</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
       <div class="sheet-body"><p class="body-s muted" style="margin-bottom:12px">어떤 방식으로 교재를 가져올까요?</p>
-      <button class="opt-card" data-act="go" data-v="storeView"><span class="ico ygn">${ic('down')}</span><span class="grow"><b>열공노트 교재 받기</b><span class="body-s muted">열공노트가 만든 교재를 내려받아요. 학원 제휴 교재는 준비 중이에요.</span></span></button>
+      <button class="opt-card" ${UI.view === 'shelf' ? 'data-act="books-tab" data-v="find"' : 'data-act="go" data-v="storeView"'}><span class="ico ygn">${ic('down')}</span><span class="grow"><b>열공노트 교재 받기</b><span class="body-s muted">열공노트가 만든 교재를 내려받아요. 학원 제휴 교재는 준비 중이에요.</span></span></button>
       <button class="opt-card" data-act="go" data-v="driveView"><span class="ico drive">${ic('layers')}</span><span class="grow"><b>구글 시트에서</b><span class="body-s muted">내 드라이브의 문제 시트를 주소로 가져와요.</span></span></button>
       <button class="opt-card" data-act="go" data-v="phoneImport"><span class="ico phone">${ic('up')}</span><span class="grow"><b>휴대폰 파일 올리기</b><span class="body-s muted">휴대폰에 저장된 엑셀·CSV·JSON 파일로 교재를 만들어요.</span></span></button>
       <button class="link" data-act="imp-template" style="display:block;margin:12px auto 4px">교재 양식 받기 (직접 만들 때)</button></div>`;
@@ -2099,6 +2135,8 @@ Object.assign(ACT, {
   },
   'book-del': v => { const b = Shelf.book(v); UI.confirm(`'${b.title}'을(를) 책장에서 지울까요?`, '이 기기의 교재 사본과 시험 연결이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.', '삭제', () => { Shelf.removeBook(v); Shelf.commit('교재를 지웠어요'); }); },
   'store-tab': v => { UI.storeTab = v; },
+  'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; },
+  'find-cat': v => { UI.findCat = v; },
   'store-reload': () => { Catalog.list = null; Catalog.error = ''; Catalog.fetch().then(() => UI.render()); },
   'store-get': async v => {
     const c = (Catalog.list || []).find(x => x.id === v); if (!c || UI.storeBusy) return;
@@ -2203,7 +2241,7 @@ V.weak = function () {
   const c = g.qs.reduce((a, q) => a + hist(q).correct, 0), w = g.qs.reduce((a, q) => a + hist(q).wrong, 0), wrongN = g.qs.filter(isWrong).length;
   return { html: `${this.top('취약유형 이론학습', { back: 'weak-back', sync: false })}
     <p class="caption tert" style="margin-top:8px">${esc(sc.label)} · ${i + 1} / ${l.length} 유형${g.weak ? ` · <span class="bad-t">최근 오답률 ${Math.round(g.weak * 100)}%</span>` : ''}</p>
-    <section class="card th-read section"><p class="caption tert">${esc(g.key.split(' / ').slice(0, -1).join(' › '))}</p><h2 class="title-m">${esc(g.label)}</h2>
+    <section class="card th-read section"><div class="qmeta th-meta"><span class="caption tert">${esc(g.key.split(' / ').slice(0, -1).join(' › '))}</span><button class="chip report-q" data-act="report-type" data-v="${esc(g.key)}">오류 신고</button></div><h2 class="title-m">${esc(g.label)}</h2>
       ${Weak.notes(g).map(t => `<div class="th-note">${noteHtml(t)}</div>`).join('')}</section>
     <section class="card th-foot section"><div class="tiles"><div class="tile"><b>${g.qs.length}</b><span>문항 수</span></div><div class="tile"><b>${g.progress}%</b><span>문제풀이 진행률</span></div><div class="tile ${c + w ? (pct(c, c + w) >= CFG.target ? 'correct' : 'wrong') : ''}"><b>${c + w ? pct(c, c + w) + '% / ' + pct(w, c + w) + '%' : '—'}</b><span>정답 / 오답률</span></div></div>
       <div class="row-b" style="margin-top:12px;gap:8px"><button class="btn secondary" style="flex:1" data-act="type-solve" data-v="${esc(g.key)}">유형 문제풀이</button><button class="btn ${wrongN ? 'danger' : 'secondary'}" style="flex:1" data-act="type-wrong" data-v="${esc(g.key)}" ${wrongN ? '' : 'disabled'}>오답 풀기${wrongN ? ' ' + wrongN : ''}</button></div></section>`,
@@ -2380,8 +2418,7 @@ V.desk = function () {
       ${Account.box()}
       ${app ? `<button class="row" data-act="account"><span>${app.mode() === 'cloud' ? '로그아웃' : '구글 로그인'}</span>${ic('chev', 'tert')}</button>` : ''}</div></section>
     <section class="section"><h3>학습 관리</h3><div class="group">
-      <button class="row" data-act="go" data-v="examManage"><span>시험 관리</span><span class="muted body-s">시험 ${Shelf.data.exams.length}개 · D-day ${ic('chev', 'tert')}</span></button>
-      <button class="row" data-act="go" data-v="shelf"><span>교재 관리 (책장)</span><span class="muted body-s">교재 ${books.length}권 ${ic('chev', 'tert')}</span></button></div></section>
+      <button class="row" data-act="go" data-v="examManage"><span>시험 관리</span><span class="muted body-s">시험 ${Shelf.data.exams.length}개 · D-day ${ic('chev', 'tert')}</span></button></div></section>
     <section class="section"><h3>화면</h3><div class="group">
       <div class="row"><span>테마</span>${seg('theme', pf.theme, [['system', '자동'], ['light', '라이트'], ['dark', '다크']])}</div>
       <div class="row"><span>테마 색상</span><span class="accents">${ACCENTS.map(([k, l]) => `<button class="acc ${(pf.accent || 'green') === k ? 'on' : ''}" data-act="accent" data-v="${k}" data-accent-dot="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</span></div>
@@ -2452,6 +2489,7 @@ const Onboard = {
 };
 document.addEventListener('input', e => {
   if (e.target.id === 'ob-q') { const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); }
+  if (e.target.id === 'find-q') { UI.findQ = e.target.value; const pos = e.target.selectionStart; UI.render(); const i = $('find-q'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }
   if (e.target.id === 'cf-exam-q') { const o = UI.examQ; o.q = e.target.value; const l = $('cf-exam-list'); if (l) l.innerHTML = ObExam.rows({ ...o, name: Shelf.exam(CardForm.draft().exam)?.name }, 'cf-exam-name'); }
 });
 
@@ -2465,6 +2503,8 @@ Object.assign(ICON, {
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
   gift: '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   ad: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 15l2-6 2 6M7.7 13h2.6M14 9v6h1.5a2.5 2.5 0 0 0 0-6z"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
 });
 
@@ -2539,7 +2579,14 @@ const Account = {
     return `<div class="pass-box"><div class="pass-head"><b><em>${left}일</em> 남았어요</b><span class="caption tert">${left ? end + '까지' : '무료(광고) 이용 중'}</span></div>
       ${V.bar(tot ? left * 100 / tot : 0)}<p class="caption tert" style="margin:6px 0 10px">쿠폰을 쓰면 남은 기간 뒤에 날짜가 이어 붙어요</p>
       <div class="pass-acts">${this.acts(n)}</div></div>
-      <div class="row invite">${ic('gift', 'brand')}<span class="grow"><b>친구 초대 ${esc(Pass.d.code)}</b><span class="caption tert">친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span><button class="btn share" data-act="invite-share">공유</button></div>`;
+      ${this.invite()}`;
+  },
+  /* 친구 초대 칸: 코드 + [공유](카톡 등 공유 시트, 주) + [텍스트 복사](문자로 보낼 사람용) */
+  invite: (card = '') => `<div class="${card}invite-box"><div class="inv-head">${ic('gift', 'brand')}<span class="inv-t"><b>친구 초대 코드 ${esc(Pass.d.code)}</b><span class="caption tert">새로 가입한 친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span></div>
+    <div class="invite-acts"><button class="btn share" data-act="invite-share">${ic('share')}카톡 공유</button><button class="btn copy" data-act="invite-copy">${ic('copy')}텍스트 복사</button></div></div>`,
+  inviteText() {
+    const url = (window.YG_CONFIG || {}).appUrl || (LIVE ? '' : '(앱 다운로드 주소 자리 · 출시 후 채워요)');
+    return `열공노트에서 같이 공부해요!\n${url ? `앱 받기: ${url}\n` : ''}가입하고 7일 안에 초대 코드 ${Pass.d.code} 를 넣으면 플러스 7일을 받아요.`;
   },
   acts: (n = 0) => `<button data-act="go" data-v="passView">${ic('clock')}<span>이용 기간</span></button><button data-act="go" data-v="couponView">${ic('ticket')}<span>쿠폰함${n ? ` <i class="cnt">${n}</i>` : ''}</span></button><button data-act="go" data-v="priceView">${ic('card')}<span>요금제</span></button>`,
   adRow: () => `<div class="card ad-event calm-hide"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><span class="ev-tag">제휴 이벤트</span><b>광고 보고 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 오늘 0/1</span></span><button class="btn get" data-act="ad-reward">받기</button></div>`,
@@ -2574,7 +2621,7 @@ V.couponView = function () {
     ${Account.adRow()}
     <div class="sec-head"><h3>내 쿠폰 <em>${ok.length}</em></h3><span class="caption tert">사용 가능한 쿠폰 먼저</span></div>
     ${all.length ? [...ok, ...rest.reverse()].map(tk).join('') : '<div class="card state"><b>쿠폰이 없어요</b></div>'}
-    <div class="card row invite"><span class="grow"><b>내 초대 코드 ${esc(Pass.d.code)}</b><span class="caption tert">새로 가입한 친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span><button class="btn share" data-act="invite-share">공유</button></div>` };
+    ${Account.invite('card ')}` };
 };
 
 // 요금제: 가격은 제안안(미확정). 결제는 아직 연결 전
@@ -2607,6 +2654,7 @@ const Help = {
     ['교재 기록만 지우고 싶어요', '내 책상 > 기록 > 교재별 초기화에서 교재를 고르면 그 교재의 회독·정답·오답 기록만 지워요.'],
     ['글자가 너무 작아요', '내 책상 > 화면 > 글자 크기에서 크게·아주 크게를 골라 보세요.'],
     ['플러스 기간이 끝나면 기록이 사라지나요?', '아니요. 무료(광고)로 바뀔 뿐 학습 기록은 그대로 남아요.']],
+  NOTE_KINDS: ['내용 오류', '빠진 내용', '오타·표현', '유형 분류 오류', '기타'],
   KINDS: ['이용 방법', '결제·쿠폰', '오류·버그', '제안', '기타'],
   get list() { return load(HELP_KEY, []); },
   add(item) { const l = this.list; l.unshift({ ...item, at: new Date().toISOString().slice(0, 16).replace('T', ' ') }); store(HELP_KEY, l.slice(0, 50)); },
@@ -2614,13 +2662,13 @@ const Help = {
 V.helpView = function () {
   const p = UI.p || {}, page = p.page || '';
   const row = (k, t, d, i) => `<button class="row" data-act="help-page" data-v="${k}"><span class="ico-box">${ic(i)}</span><span class="grow"><b>${t}</b><span class="caption tert">${d}</span></span>${ic('chev', 'tert')}</button>`;
-  const back = p.fromSolve ? 'help-back-solve' : page ? 'help-home' : 'go-desk', title = { '': '고객센터', guide: '열공노트 이용안내', faq: '자주하는 질문', ask: '1:1 문의', report: '문제 오류신고' }[page];
+  const back = p.fromSolve ? 'help-back-solve' : p.fromWeak ? 'help-back-weak' : page ? 'help-home' : 'go-desk', title = { '': '고객센터', guide: '열공노트 이용안내', faq: '자주하는 질문', ask: '1:1 문의', report: p.typeKey ? '핵심이론 오류신고' : '문제 오류신고' }[page];
   let body = '', cta = '';
   if (!page) {
     const mine = Help.list;
     body = `<section class="section"><div class="group">${row('guide', '열공노트 이용안내', '처음 쓰는 분을 위한 기능 안내', 'book')}${row('faq', '자주하는 질문', '기록·쿠폰·교재·화면', 'help')}
       ${row('ask', '1:1 문의', '궁금한 점이나 불편한 점을 보내 주세요', 'question')}${row('report', '문제 오류신고', '정답·해설·보기 오류를 알려 주세요', 'wrong')}</div></section>
-      ${mine.length ? `<section class="section"><h3>내 문의 내역</h3><div class="group">${mine.map(m => `<div class="row"><span class="grow"><b>${esc(m.type === 'report' ? '문제 오류신고' : '1:1 문의 · ' + m.kind)}</b><span class="caption tert">${esc(m.at)} · ${esc((m.text || '').slice(0, 40))}</span></span><span class="chip">${LIVE ? '접수' : '테스트'}</span></div>`).join('')}</div></section>` : ''}`;
+      ${mine.length ? `<section class="section"><h3>내 문의 내역</h3><div class="group">${mine.map(m => `<div class="row"><span class="grow"><b>${esc(m.type === 'report' ? (String(m.q || '').startsWith('핵심이론') ? '핵심이론 오류신고' : '문제 오류신고') : '1:1 문의 · ' + m.kind)}</b><span class="caption tert">${esc(m.at)} · ${esc((m.text || '').slice(0, 40))}</span></span><span class="chip">${LIVE ? '접수' : '테스트'}</span></div>`).join('')}</div></section>` : ''}`;
   } else if (page === 'guide') {
     body = Help.GUIDE.map(([t, d], i) => `<section class="card guide-step"><span class="num">${i + 1}</span><span class="grow"><b>${t}</b><p class="body-s muted">${d}</p></span></section>`).join('');
   } else if (page === 'faq') {
@@ -2631,6 +2679,13 @@ V.helpView = function () {
       <label class="label" style="margin-top:14px">내용</label><textarea class="input" id="help-text" rows="7" placeholder="어떤 화면에서 무엇을 하다가 어떻게 됐는지 적어 주시면 빨리 도와드릴 수 있어요"></textarea>
       <label class="label" style="margin-top:14px">답변 받을 이메일 <span class="caption tert">(선택)</span></label><input class="input" id="help-mail" type="email" placeholder="로그인했다면 비워 두셔도 돼요">`;
     cta = `<button class="btn primary l" data-act="help-send" data-v="ask">문의 보내기</button>`;
+  } else if (page === 'report' && p.typeKey) {
+    // 이론학습 핵심이론 오류신고: 문제 신고와 같은 화면 구성 (신고 대상 카드 → 오류 종류 → 자세한 내용)
+    const note = String(p.note || '').replace(/\*\*/g, '').replace(/\s+/g, ' ');
+    body = `<section class="card"><span class="caption tert">신고할 핵심이론</span><b style="display:block;margin-top:4px">${esc(p.typeLabel || '')}</b><p class="body-s muted">${esc(note.slice(0, 80))}${note.length > 80 ? '…' : ''}</p></section>
+      <label class="label" style="margin-top:14px">어떤 오류인가요?</label><div class="chips">${Help.NOTE_KINDS.map(k => `<button class="chip ${(UI.helpKind || Help.NOTE_KINDS[0]) === k ? 'on dark' : ''}" data-act="help-kind" data-v="${k}">${k}</button>`).join('')}</div>
+      <label class="label" style="margin-top:14px">자세한 내용</label><textarea class="input" id="help-text" rows="5" placeholder="틀린 부분과 맞다고 생각하는 내용, 근거(법 조항·교재 쪽수)를 적어 주시면 확인이 빨라요"></textarea>`;
+    cta = `<button class="btn primary l" data-act="help-send" data-v="report">오류 신고하기</button>`;
   } else if (page === 'report') {
     const q = Store.byId?.get?.(p.qid) || (p.qid ? Store.all.find(x => x.id === p.qid) : null);
     body = `${q ? `<section class="card"><span class="caption tert">신고할 문제</span><b style="display:block;margin-top:4px">${esc([q.subject, q.year && q.year + '년', q.number && q.number + '번'].filter(Boolean).join(' · '))}</b><p class="body-s muted">${esc(String(q.question).slice(0, 80))}</p></section>`
@@ -2651,9 +2706,14 @@ Object.assign(ACT, {
   'coupon-use-ok': () => { const s = UI.sheet; Pass.use(s.id); UI.sheet = null; UI.toast(`플러스 ${Pass.d.coupons.find(c => c.id === s.id)?.days}일이 더해졌어요 · ${s.to}까지`); },
   'coupon-reg': () => { const err = Pass.register($('cp-code')?.value); UI.toast(err || '쿠폰을 등록했어요'); },
   'invite-share': async () => {
-    const text = `열공노트에서 같이 공부해요! 가입하고 7일 안에 초대 코드 ${Pass.d.code} 를 넣으면 플러스 7일을 받아요.`;
+    const text = Account.inviteText();
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
-    try { await navigator.clipboard.writeText(text); UI.toast('초대 문구를 복사했어요'); } catch (e) { UI.toast('초대 코드 ' + Pass.d.code); }
+    ACT['invite-copy']();
+  },
+  'invite-copy': async () => {
+    const text = Account.inviteText();
+    try { await navigator.clipboard.writeText(text); UI.toast('초대 문구를 복사했어요. 문자에 붙여 넣어 보내세요'); }
+    catch (e) { UI.toast('초대 코드 ' + Pass.d.code); }
   },
   'ad-reward': () => UI.toast('광고는 제휴사가 생기면 열려요. 지금은 자리만 있어요'),
   'price-pick': v => { UI.price = +v; },
@@ -2664,15 +2724,22 @@ Object.assign(ACT, {
   'help-kind': v => { UI.helpKind = v; },
   'help-send': v => {
     const text = ($('help-text')?.value || '').trim(); if (!text) { UI.toast('내용을 적어 주세요'); return; }
-    Help.add({ type: v, kind: UI.helpKind || (v === 'report' ? '정답 오류' : Help.KINDS[0]), text, q: UI.p?.qid || $('help-q')?.value || '', mail: $('help-mail')?.value || '' });
+    const tk = v === 'report' && UI.p?.typeKey;
+    Help.add({ type: v, kind: UI.helpKind || (tk ? Help.NOTE_KINDS[0] : v === 'report' ? '정답 오류' : Help.KINDS[0]), text, q: tk ? '핵심이론: ' + UI.p.typeKey : UI.p?.qid || $('help-q')?.value || '', mail: $('help-mail')?.value || '' });
     UI.helpKind = null; UI.toast(v === 'report' ? '오류 신고를 접수했어요. 확인 후 고칠게요' : '문의를 보냈어요');
-    if (UI.p?.fromSolve) ACT['help-back-solve'](); else UI.p = {};
+    if (UI.p?.fromSolve) ACT['help-back-solve'](); else if (UI.p?.fromWeak) ACT['help-back-weak'](); else UI.p = {};
   },
   // 풀이 화면의 [오류 신고] → 신고 화면 → 뒤로/보내기 하면 풀던 문제로 돌아가요
   'report-q': v => { UI.reportFrom = UI.solveFrom; UI.helpKind = null; UI.go('helpView', { page: 'report', qid: v, fromSolve: true }); },
+  'report-type': v => {
+    const sc = Weak.scope(UI.p.card), g = Weak.list(sc).find(x => x.key === v); if (!g) return;
+    UI.reportWeak = { ...UI.p }; UI.helpKind = null;
+    UI.go('helpView', { page: 'report', typeKey: v, typeLabel: g.label, note: Weak.notes(g)[0] || '', fromWeak: true });
+  },
+  'help-back-weak': () => UI.go('weak', UI.reportWeak || {}),
   'help-back-solve': () => { const f = UI.reportFrom; UI.go('solve'); if (f) UI.solveFrom = f; },
 });
-NO_RENDER.add('help-open'); NO_RENDER.add('report-q'); NO_RENDER.add('help-back-solve');
+NO_RENDER.add('help-open'); NO_RENDER.add('report-q'); NO_RENDER.add('help-back-solve'); NO_RENDER.add('report-type'); NO_RENDER.add('help-back-weak');
 SHEETS.couponUse = () => {
   const s = UI.sheet, c = Pass.d.coupons.find(x => x.id === s.id), now = Math.max(0, dDiff(s.from, s.t)), after = dDiff(s.to, s.t);
   return `<div class="sheet-head"><h2 class="title-m">${esc(c.title)}을 쓸까요?</h2><p class="caption tert">플러스 <b class="brand-t">${c.days}일</b>이 남은 기간 뒤에 이어 붙어요</p></div>
