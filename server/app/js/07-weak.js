@@ -6,6 +6,8 @@
    핵심정리는 교재 파일의 '핵심정리' 탭(유형별, Importer.applyNotes). 예전 문제별 '핵심정리' 칸도 읽어요. 같은 글은 한 번만 보여요. */
 // 핵심정리가 있는 문제: 유형 공통(핵심정리 탭) 또는 문제별(핵심정리 칸)
 const hasNote = q => !!(q.typeNote || q.summary);
+// 핵심이론 글: 교재에 **이렇게** 감싼 말은 테마 강조색으로 (헷갈리기 쉬운 포인트·숫자 등, 12/18 사용자)
+const noteHtml = t => esc(t).replace(/\*\*([^*\n]+?)\*\*/g, '<b class="key">$1</b>').replace(/\n/g, '<br>');
 const Weak = {
   scope(id) {
     const c = Cards.get(id) || Cards.last();

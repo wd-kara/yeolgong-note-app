@@ -132,3 +132,5 @@
 .card-acts .ca.off{opacity:.45}
 /* 벼락치기 풀이 화면: 전체 유형 중 진행 숫자 */
 .cram-line { margin: 2px 0 6px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary, #555); }
+/* 핵심이론 강조 (**글**) */
+.xp-sum .key, .th-note .key { color: var(--color-brand-default); font-weight: 700; }
