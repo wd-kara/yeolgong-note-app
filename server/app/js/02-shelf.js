@@ -52,15 +52,22 @@ const BookStore = {
         let rows = null;
         if (c) { try { const r = await c.match(this.url(b.id)); if (r) rows = await r.json(); } catch (e) {} }
         if (!rows) rows = load(BOOK_KEY(b.id), null);
+        if (!rows) rows = this.demo(b.id, b.title);
         if (Array.isArray(rows)) this.mem.set(b.id, rows);
       }
     })());
   },
   get(id) { return this.mem.get(id) || []; },
+  // 테스트웹: 미리 넣어 둔 교재는 저장이 안 되거나 지워져도 다시 만들어요 (교재 받기와 같은 문제 id)
+  demo(id, title) {
+    const r = !LIVE && window.YG_DEMO_BOOKS && window.YG_DEMO_BOOKS[id]; if (!r) return null;
+    const n = Importer.normalize(Importer.table(r.rows)); Importer.applyNotes(n.ok, r.notes);
+    return n.ok.map((q, i) => ({ ...q, id: id + '::' + (q.id || i + 1), source: q.source || title || r.title }));
+  },
   async put(id, rows) {
     const c = await this.cache();
     if (c) { try { await c.put(this.url(id), new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json' } })); try { localStorage.removeItem(BOOK_KEY(id)); } catch (e) {} this.mem.set(id, rows); return; } catch (e) {} }
-    if (!store(BOOK_KEY(id), rows)) throw Error('기기 저장 공간이 부족해요. 문제 수를 줄여 주세요.');
+    if (!store(BOOK_KEY(id), rows) && !(!LIVE && window.YG_DEMO_BOOKS && window.YG_DEMO_BOOKS[id])) throw Error('기기 저장 공간이 부족해요. 문제 수를 줄여 주세요.');
     this.mem.set(id, rows);
   },
   async del(id) { this.mem.delete(id); try { localStorage.removeItem(BOOK_KEY(id)); } catch (e) {} const c = await this.cache(); if (c) try { await c.delete(this.url(id)); } catch (e) {} }
