@@ -74,7 +74,8 @@ const V = {
       ${Rec.error && Rec.pending ? '<div class="banner bad">기록 저장을 완료하지 못했어요. 같은 기록을 다시 저장해요.<button data-act="rec-retry">저장 재시도</button></div>' : ''}
       <div class="card flag-card"><label class="toggle"><span><b>다시 풀기 · 집중 복습 대상</b><span class="caption tert">오답노트에 모여요</span></span><input type="checkbox" data-act-change="flag" ${getFlag(q.id) ? 'checked' : ''}></label><button class="link" data-act="list-add-one">${List.a.includes(q.id) ? '학습리스트에 담김' : '학습리스트에 담기'}</button></div>
       <p class="note">${reading ? '해설을 읽고 다음 문제로 넘어가면 회독에 반영돼요. 정오답은 집계하지 않아요.' : answered ? '' : "모르겠으면 '정답 보기'를 눌러요. 오답(미응답)으로 기록되고 정답과 해설이 바로 보여요."}</p>`,
-      cta: `<button class="btn secondary l prev" data-act="prev" ${x.pos === 0 || Rec.busy ? 'disabled' : ''}>이전</button>${main}` };
+      cta: `${x.pos === 0 && UI.solveFrom?.view === 'weak' ? '<button class="btn secondary l prev" data-act="solve-close">이론으로</button>'  // 이론학습에서 들어온 첫 문제: 이전 = 이론으로 돌아가기
+        : `<button class="btn secondary l prev" data-act="prev" ${x.pos === 0 || Rec.busy ? 'disabled' : ''}>이전</button>`}${main}` };
   },
 
   /* ── 결과 ── */
