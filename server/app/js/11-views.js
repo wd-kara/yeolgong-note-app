@@ -57,7 +57,7 @@ const V = {
     const blocks = [notes.length ? `<section class="xp xp-sum"><h4>핵심정리</h4>${notes.map(t => `<div class="in">${esc(t).replace(/\n/g, '<br>')}</div>`).join('')}</section>` : '',
       q.explanationText ? `<section class="xp xp-orig"><h4>상세해설</h4><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${mark(q.explanationText, hl.original)}</div>${q.source ? `<p class="ref">${esc(q.source)}</p>` : ''}</div></section>` : ''].filter(Boolean);
     const expl = show ? blocks.join('') : '';
-    const segs = `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span></div>${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;
+    const segs = `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span></div>${Side.s?.kind === 'cram' && x.label === Side.s.label ? `<p class="cram-line">${Cram.line(Side.s, x.pos)}</p>` : ''}${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;
     const last = x.pos === x.total - 1;
     const main = reveal ? `<button class="btn primary l" data-act="next" ${Rec.busy ? 'disabled' : ''}>${last ? '결과 보기' : '다음 문제'}</button>`
       : selfGrade ? `<div style="display:flex;gap:8px"><button class="btn secondary l" style="flex:1" data-act="subj-self" data-v="0" ${Rec.busy ? 'disabled' : ''}>틀렸어요</button><button class="btn primary l" style="flex:1" data-act="subj-self" data-v="1" ${Rec.busy ? 'disabled' : ''}>맞았어요</button></div>`

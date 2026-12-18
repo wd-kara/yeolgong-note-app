@@ -67,7 +67,7 @@ const Cram = {
     const r = this.build(c, study);
     if (!r.ids.length) { UI.toast('이 카드 교재에 문제가 없어요'); return; }
     Cards.touch(id);
-    Side.open(Side.make({ key: this.skey(id), kind: 'cram', cardId: id, ids: r.ids, groupOf: r.groupOf, study, label: '벼락치기 · ' + Cards.title(c), round: this.st(id).round }));
+    Side.open(Side.make({ key: this.skey(id), kind: 'cram', cardId: id, ids: r.ids, groupOf: r.groupOf, study, types: this.groups(c).length, readBefore: Math.max(0, (this.st(id).read || []).length - new Set(Object.values(r.groupOf)).size), label: '벼락치기 · ' + Cards.title(c), round: this.st(id).round }));
   },
   // 회독으로 본 10문제를 그대로 풀어 보기
   solveSame(id) {
@@ -75,5 +75,10 @@ const Cram = {
     Side.open(Side.make({ ...s, study: 'quiz', settled: false }));
   },
   restartWeak(id) { const s = this.sess(id); this.settle(s); Object.assign(this.st(id), { lap: 1, passed: [], carry: [] }); Prog.save(); this.begin(id, s?.study || 'quiz'); },
+  // 풀이 화면 위 한 줄: 회독이면 이번에 회독한 유형 수, 풀이면 이번 바퀴에 맞힌 유형 수 / 카드 전체 유형
+  line(s, pos) {
+    const st = this.st(s.cardId), n = s.types || this.info(s.cardId).types;
+    return s.study === 'reading' ? `회독한 유형 ${Math.min((s.readBefore || 0) + pos + 1, n)} / 전체 ${n}유형` : `맞힌 유형 ${st.passed.length} / 전체 ${n}유형 · ${st.lap}바퀴째`;
+  },
   info(id) { const st = this.st(id), c = Cards.get(id), n = c ? this.groups(c).length : 0; return { lap: st.lap, passed: st.passed.length, carry: st.carry.length, types: n }; }
 };
