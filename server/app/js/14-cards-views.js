@@ -145,10 +145,10 @@ V.cramDone = function () {
   const rows = s.ids.map(id => { const q = Store.byId.get(id); if (!q) return ''; const a = s.answers[id], ok = a !== undefined && isCorrect(q, a);
     return `<div class="cram-row ${reading ? '' : ok ? 'ok' : 'bad'}"><span class="mk">${reading ? '·' : ok ? '✓' : '✗'}</span><span class="grow"><b>${esc(leaf(s.groupOf[id] || ''))}</b><span class="caption tert">${esc(q.subject)} · ${q.year} ${q.number}번</span></span></div>`; }).join('');
   return { focus: true, html: `${this.top('벼락치기 ' + (reading ? '회독 끝' : '결과'), { back: 'side-close', sync: false })}
-    <div class="card score">${reading ? `<p class="display">${st.reads}<small> / ${st.n}</small></p><p class="muted">회독으로 훑어봤어요. 이제 같은 10문제를 풀어 봐요.</p>`
+    <div class="card score">${reading ? `<p class="display">${st.reads}<small> / ${st.n}</small></p><p class="muted">회독으로 훑어봤어요. 같은 10문제를 풀어 보거나, 다음 10문제를 이어서 회독해요.</p>`
       : `<p class="display">${st.correct}<small> / ${st.n}</small></p><p class="muted">틀린 ${st.n - st.correct}유형은 다음 판에 다른 문제로 다시 나와요</p>`}
       <p class="caption tert" style="margin-top:8px">${i.lap}바퀴째 · 이번 바퀴 맞힌 유형 ${i.passed} / ${i.types}</p></div>
     <section class="section"><h3>유형별 결과</h3><div class="card list-card">${rows}</div></section>`,
-    cta: reading ? `<button class="btn secondary l prev" data-act="side-close">닫기</button><button class="btn primary l" data-act="cram-solve-same" data-v="${s.cardId}">풀어보기</button>`
+    cta: reading ? `<button class="btn secondary l prev" data-act="cram-next-read" data-v="${s.cardId}">다음 회독하기</button><button class="btn primary l" data-act="cram-solve-same" data-v="${s.cardId}">풀어보기</button>`
       : `<button class="btn secondary l prev" data-act="cram-restart" data-v="${s.cardId}">취약유형 처음부터 학습</button><button class="btn primary l" data-act="cram-next" data-v="${s.cardId}">다음 문제 풀기</button>` };
 };

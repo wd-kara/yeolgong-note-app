@@ -1,7 +1,7 @@
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.14.3',
+  version: 'V4.14.4',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   // V1.1.1과 같은 브라우저 저장 키를 사용해 같은 기기에서 위치와 기록이 이어집니다.

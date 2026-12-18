@@ -72,6 +72,7 @@ const ACT = {
   'cram-go': v => { const id = UI.sheet.v; UI.sheet = null; Cram.begin(id, v); },
   'cram-resume': v => { UI.sheet = null; Cards.touch(v); Side.resume(Cram.skey(v)); },
   'cram-next': v => Cram.begin(v, 'quiz'),
+  'cram-next-read': v => Cram.begin(v, 'reading'),
   'cram-restart': v => Cram.restartWeak(v),
   'cram-solve-same': v => Cram.solveSame(v),
   'weak-open': v => Weak.open(v),
@@ -156,7 +157,7 @@ const ACT = {
   'sheet-close': () => { UI.sheet = null; Onboard.own = false; },
   'sheet-ok': () => { const s = UI.sheet; UI.sheet = null; s.fn && s.fn(); }
 };
-const NO_RENDER = new Set(['tab', 'go', 'go-home', 'go-study', 'reload', 'card-new', 'card-edit', 'card-back', 'card-save', 'card-save-start', 'card-open', 'card-next-round', 'cram-go', 'cram-resume', 'cram-next', 'cram-restart', 'cram-solve-same',
+const NO_RENDER = new Set(['tab', 'go', 'go-home', 'go-study', 'reload', 'card-new', 'card-edit', 'card-back', 'card-save', 'card-save-start', 'card-open', 'card-next-round', 'cram-go', 'cram-resume', 'cram-next', 'cram-next-read', 'cram-restart', 'cram-solve-same',
   'weak-open', 'weak-back', 'weak-step', 'type-solve', 'type-wrong', 'type-go', 'solve-close', 'side-close', 'side-retry', 'quick-one', 'next', 'prev', 'grid-go', 'ob-exam-go', 'ob-card-save', 'ob-finish', 'ob-reopen', 'cf-book-get', 'book-start-go']);
 const CHANGE = {
   flag: el => { const x = V.ctx(); if (x) setFlag(x.q.id, el.checked); UI.render(); },

@@ -6,7 +6,8 @@
    - 이번 바퀴에서 맞힌 유형은 빠지고, 모든 유형을 다 맞히면 다음 바퀴로 처음부터 다시
    - 같은 유형의 안 본 문제가 없으면 예전에 틀린 문제를 오래된 것부터 다시
    - [취약유형 처음부터 학습] = 바퀴·이어지던 오답을 비우고 최근 3번 오답률로 다시 줄 세우기
-   진행 = Prog.state.cram[카드id] = { lap, passed[], carry[], seen{유형: [문제id]}, round } */
+   - 회독 판 뒤 [다음 회독하기] = 이번 회독에서 본 유형은 건너뛰고 다음 유형 10개를 회독 (다 보면 처음부터). 풀이 기록·바퀴에는 영향 없음
+   진행 = Prog.state.cram[카드id] = { lap, passed[], carry[], seen{유형: [문제id]}, round, read[] } */
 const Cram = {
   N: 10, RECENT: 3,
   st(id) { return Prog.state.cram[id] || (Prog.state.cram[id] = { lap: 1, passed: [], carry: [], seen: {}, round: 0 }); },
@@ -29,15 +30,16 @@ const Cram = {
     if (q && !st.seen[g.key].includes(q.id)) st.seen[g.key].push(q.id);
     return q || null;
   },
-  build(c) {
-    const st = this.st(c.id), gs = this.groups(c), byKey = new Map(gs.map(g => [g.key, g])), picks = [], inRound = new Set(), keys = new Set();
+  build(c, study) {
+    const st = this.st(c.id), reading = study === 'reading', read = st.read || (st.read = []), gs = this.groups(c), byKey = new Map(gs.map(g => [g.key, g])), picks = [], inRound = new Set(), keys = new Set();
     const add = (g, carry) => { const q = this.pickQ(g, st, inRound, carry); if (!q) return false; picks.push([q.id, g.key]); inRound.add(q.id); keys.add(g.key); return true; };
     st.carry = st.carry.filter(k => byKey.has(k));
-    for (const k of st.carry) if (picks.length < this.N) add(byKey.get(k), true);
+    for (const k of st.carry) if (picks.length < this.N && !(reading && read.includes(k))) add(byKey.get(k), true);
     let order = this.order(gs), repeat = false, guard = 0;
     while (picks.length < this.N && guard++ < 200) {
-      let cand = order.filter(g => !st.passed.includes(g.key) && !keys.has(g.key));
+      let cand = order.filter(g => !st.passed.includes(g.key) && !keys.has(g.key) && !(reading && read.includes(g.key)));
       if (!cand.length) {
+        if (reading && read.length) { read.length = 0; continue; }            // 회독으로 다 봤으면 회독만 처음부터
         if (st.passed.length) { st.lap++; st.passed = []; continue; }        // 한 바퀴 끝 → 처음부터
         if (!repeat) { repeat = true; keys.clear(); continue; }              // 유형이 10개보다 적으면 같은 유형의 다른 문제로 채워요
         break;
@@ -45,6 +47,7 @@ const Cram = {
       if (!add(cand[0], false)) { keys.add(cand[0].key); if (repeat && !order.some(g => !keys.has(g.key))) break; }
     }
     st.round++;
+    if (reading) picks.forEach(([, k]) => { if (!read.includes(k)) read.push(k); });
     return { ids: picks.map(p => p[0]), groupOf: Object.fromEntries(picks) };
   },
   // 한 판이 끝나면 맞힌 유형은 이번 바퀴에서 빼고, 틀린 유형은 다음 판에 다시 (한 번만 반영)
@@ -61,7 +64,7 @@ const Cram = {
   begin(id, study) {
     const c = Cards.get(id); if (!c) return;
     const old = this.sess(id); if (old) this.settle(old);
-    const r = this.build(c);
+    const r = this.build(c, study);
     if (!r.ids.length) { UI.toast('이 카드 교재에 문제가 없어요'); return; }
     Cards.touch(id);
     Side.open(Side.make({ key: this.skey(id), kind: 'cram', cardId: id, ids: r.ids, groupOf: r.groupOf, study, label: '벼락치기 · ' + Cards.title(c), round: this.st(id).round }));
