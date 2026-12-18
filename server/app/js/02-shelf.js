@@ -313,7 +313,7 @@ const Catalog = {
     }
     const r = !LIVE && window.YG_DEMO_BOOKS && window.YG_DEMO_BOOKS[item.id] || await Api.call('getBook', item.id), n = Importer.normalize(Importer.table(r.rows)); Importer.applyNotes(n.ok, r.notes);
     if (!n.ok.length) throw Error('교재에 읽을 수 있는 문제가 없어요. ' + (n.errors[0] || ''));
-    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: r.ver, desc: r.desc || item.desc });
+    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: item.ver || r.ver, desc: r.desc || item.desc });
     if ('cover' in r) Covers.fromServer(item.id, r.cover);
     return { count: n.ok.length, errors: n.errors.length };
   }
