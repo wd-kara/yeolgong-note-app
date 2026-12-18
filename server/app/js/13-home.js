@@ -63,7 +63,7 @@ V.weak = function () {
   const c = g.qs.reduce((a, q) => a + hist(q).correct, 0), w = g.qs.reduce((a, q) => a + hist(q).wrong, 0), wrongN = g.qs.filter(isWrong).length;
   return { html: `${this.top('취약유형 이론학습', { back: 'weak-back', sync: false })}
     <p class="caption tert" style="margin-top:8px">${esc(sc.label)} · ${i + 1} / ${l.length} 유형${g.weak ? ` · <span class="bad-t">최근 오답률 ${Math.round(g.weak * 100)}%</span>` : ''}</p>
-    <section class="card th-read section"><p class="caption tert">${esc(g.key.split(' / ').slice(0, -1).join(' › '))}</p><h2 class="title-m">${esc(g.label)}</h2>
+    <section class="card th-read section"><div class="qmeta th-meta"><span class="caption tert">${esc(g.key.split(' / ').slice(0, -1).join(' › '))}</span><button class="chip report-q" data-act="report-type" data-v="${esc(g.key)}">오류 신고</button></div><h2 class="title-m">${esc(g.label)}</h2>
       ${Weak.notes(g).map(t => `<div class="th-note">${noteHtml(t)}</div>`).join('')}</section>
     <section class="card th-foot section"><div class="tiles"><div class="tile"><b>${g.qs.length}</b><span>문항 수</span></div><div class="tile"><b>${g.progress}%</b><span>문제풀이 진행률</span></div><div class="tile ${c + w ? (pct(c, c + w) >= CFG.target ? 'correct' : 'wrong') : ''}"><b>${c + w ? pct(c, c + w) + '% / ' + pct(w, c + w) + '%' : '—'}</b><span>정답 / 오답률</span></div></div>
       <div class="row-b" style="margin-top:12px;gap:8px"><button class="btn secondary" style="flex:1" data-act="type-solve" data-v="${esc(g.key)}">유형 문제풀이</button><button class="btn ${wrongN ? 'danger' : 'secondary'}" style="flex:1" data-act="type-wrong" data-v="${esc(g.key)}" ${wrongN ? '' : 'disabled'}>오답 풀기${wrongN ? ' ' + wrongN : ''}</button></div></section>`,

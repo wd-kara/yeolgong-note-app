@@ -151,3 +151,4 @@
 .find-search{position:relative;margin-bottom:10px}.find-search>.ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;pointer-events:none}
 .find-search .input{padding-left:38px;width:100%}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.th-meta{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:8px;margin:0 0 4px}.th-meta>.caption{min-width:0;flex:1}.th-meta>.chip{flex:none}

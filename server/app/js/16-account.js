@@ -158,6 +158,7 @@ const Help = {
     ['교재 기록만 지우고 싶어요', '내 책상 > 기록 > 교재별 초기화에서 교재를 고르면 그 교재의 회독·정답·오답 기록만 지워요.'],
     ['글자가 너무 작아요', '내 책상 > 화면 > 글자 크기에서 크게·아주 크게를 골라 보세요.'],
     ['플러스 기간이 끝나면 기록이 사라지나요?', '아니요. 무료(광고)로 바뀔 뿐 학습 기록은 그대로 남아요.']],
+  NOTE_KINDS: ['내용 오류', '빠진 내용', '오타·표현', '유형 분류 오류', '기타'],
   KINDS: ['이용 방법', '결제·쿠폰', '오류·버그', '제안', '기타'],
   get list() { return load(HELP_KEY, []); },
   add(item) { const l = this.list; l.unshift({ ...item, at: new Date().toISOString().slice(0, 16).replace('T', ' ') }); store(HELP_KEY, l.slice(0, 50)); },
@@ -165,13 +166,13 @@ const Help = {
 V.helpView = function () {
   const p = UI.p || {}, page = p.page || '';
   const row = (k, t, d, i) => `<button class="row" data-act="help-page" data-v="${k}"><span class="ico-box">${ic(i)}</span><span class="grow"><b>${t}</b><span class="caption tert">${d}</span></span>${ic('chev', 'tert')}</button>`;
-  const back = p.fromSolve ? 'help-back-solve' : page ? 'help-home' : 'go-desk', title = { '': '고객센터', guide: '열공노트 이용안내', faq: '자주하는 질문', ask: '1:1 문의', report: '문제 오류신고' }[page];
+  const back = p.fromSolve ? 'help-back-solve' : p.fromWeak ? 'help-back-weak' : page ? 'help-home' : 'go-desk', title = { '': '고객센터', guide: '열공노트 이용안내', faq: '자주하는 질문', ask: '1:1 문의', report: p.typeKey ? '핵심이론 오류신고' : '문제 오류신고' }[page];
   let body = '', cta = '';
   if (!page) {
     const mine = Help.list;
     body = `<section class="section"><div class="group">${row('guide', '열공노트 이용안내', '처음 쓰는 분을 위한 기능 안내', 'book')}${row('faq', '자주하는 질문', '기록·쿠폰·교재·화면', 'help')}
       ${row('ask', '1:1 문의', '궁금한 점이나 불편한 점을 보내 주세요', 'question')}${row('report', '문제 오류신고', '정답·해설·보기 오류를 알려 주세요', 'wrong')}</div></section>
-      ${mine.length ? `<section class="section"><h3>내 문의 내역</h3><div class="group">${mine.map(m => `<div class="row"><span class="grow"><b>${esc(m.type === 'report' ? '문제 오류신고' : '1:1 문의 · ' + m.kind)}</b><span class="caption tert">${esc(m.at)} · ${esc((m.text || '').slice(0, 40))}</span></span><span class="chip">${LIVE ? '접수' : '테스트'}</span></div>`).join('')}</div></section>` : ''}`;
+      ${mine.length ? `<section class="section"><h3>내 문의 내역</h3><div class="group">${mine.map(m => `<div class="row"><span class="grow"><b>${esc(m.type === 'report' ? (String(m.q || '').startsWith('핵심이론') ? '핵심이론 오류신고' : '문제 오류신고') : '1:1 문의 · ' + m.kind)}</b><span class="caption tert">${esc(m.at)} · ${esc((m.text || '').slice(0, 40))}</span></span><span class="chip">${LIVE ? '접수' : '테스트'}</span></div>`).join('')}</div></section>` : ''}`;
   } else if (page === 'guide') {
     body = Help.GUIDE.map(([t, d], i) => `<section class="card guide-step"><span class="num">${i + 1}</span><span class="grow"><b>${t}</b><p class="body-s muted">${d}</p></span></section>`).join('');
   } else if (page === 'faq') {
@@ -182,6 +183,13 @@ V.helpView = function () {
       <label class="label" style="margin-top:14px">내용</label><textarea class="input" id="help-text" rows="7" placeholder="어떤 화면에서 무엇을 하다가 어떻게 됐는지 적어 주시면 빨리 도와드릴 수 있어요"></textarea>
       <label class="label" style="margin-top:14px">답변 받을 이메일 <span class="caption tert">(선택)</span></label><input class="input" id="help-mail" type="email" placeholder="로그인했다면 비워 두셔도 돼요">`;
     cta = `<button class="btn primary l" data-act="help-send" data-v="ask">문의 보내기</button>`;
+  } else if (page === 'report' && p.typeKey) {
+    // 이론학습 핵심이론 오류신고: 문제 신고와 같은 화면 구성 (신고 대상 카드 → 오류 종류 → 자세한 내용)
+    const note = String(p.note || '').replace(/\*\*/g, '').replace(/\s+/g, ' ');
+    body = `<section class="card"><span class="caption tert">신고할 핵심이론</span><b style="display:block;margin-top:4px">${esc(p.typeLabel || '')}</b><p class="body-s muted">${esc(note.slice(0, 80))}${note.length > 80 ? '…' : ''}</p></section>
+      <label class="label" style="margin-top:14px">어떤 오류인가요?</label><div class="chips">${Help.NOTE_KINDS.map(k => `<button class="chip ${(UI.helpKind || Help.NOTE_KINDS[0]) === k ? 'on dark' : ''}" data-act="help-kind" data-v="${k}">${k}</button>`).join('')}</div>
+      <label class="label" style="margin-top:14px">자세한 내용</label><textarea class="input" id="help-text" rows="5" placeholder="틀린 부분과 맞다고 생각하는 내용, 근거(법 조항·교재 쪽수)를 적어 주시면 확인이 빨라요"></textarea>`;
+    cta = `<button class="btn primary l" data-act="help-send" data-v="report">오류 신고하기</button>`;
   } else if (page === 'report') {
     const q = Store.byId?.get?.(p.qid) || (p.qid ? Store.all.find(x => x.id === p.qid) : null);
     body = `${q ? `<section class="card"><span class="caption tert">신고할 문제</span><b style="display:block;margin-top:4px">${esc([q.subject, q.year && q.year + '년', q.number && q.number + '번'].filter(Boolean).join(' · '))}</b><p class="body-s muted">${esc(String(q.question).slice(0, 80))}</p></section>`
@@ -220,15 +228,22 @@ Object.assign(ACT, {
   'help-kind': v => { UI.helpKind = v; },
   'help-send': v => {
     const text = ($('help-text')?.value || '').trim(); if (!text) { UI.toast('내용을 적어 주세요'); return; }
-    Help.add({ type: v, kind: UI.helpKind || (v === 'report' ? '정답 오류' : Help.KINDS[0]), text, q: UI.p?.qid || $('help-q')?.value || '', mail: $('help-mail')?.value || '' });
+    const tk = v === 'report' && UI.p?.typeKey;
+    Help.add({ type: v, kind: UI.helpKind || (tk ? Help.NOTE_KINDS[0] : v === 'report' ? '정답 오류' : Help.KINDS[0]), text, q: tk ? '핵심이론: ' + UI.p.typeKey : UI.p?.qid || $('help-q')?.value || '', mail: $('help-mail')?.value || '' });
     UI.helpKind = null; UI.toast(v === 'report' ? '오류 신고를 접수했어요. 확인 후 고칠게요' : '문의를 보냈어요');
-    if (UI.p?.fromSolve) ACT['help-back-solve'](); else UI.p = {};
+    if (UI.p?.fromSolve) ACT['help-back-solve'](); else if (UI.p?.fromWeak) ACT['help-back-weak'](); else UI.p = {};
   },
   // 풀이 화면의 [오류 신고] → 신고 화면 → 뒤로/보내기 하면 풀던 문제로 돌아가요
   'report-q': v => { UI.reportFrom = UI.solveFrom; UI.helpKind = null; UI.go('helpView', { page: 'report', qid: v, fromSolve: true }); },
+  'report-type': v => {
+    const sc = Weak.scope(UI.p.card), g = Weak.list(sc).find(x => x.key === v); if (!g) return;
+    UI.reportWeak = { ...UI.p }; UI.helpKind = null;
+    UI.go('helpView', { page: 'report', typeKey: v, typeLabel: g.label, note: Weak.notes(g)[0] || '', fromWeak: true });
+  },
+  'help-back-weak': () => UI.go('weak', UI.reportWeak || {}),
   'help-back-solve': () => { const f = UI.reportFrom; UI.go('solve'); if (f) UI.solveFrom = f; },
 });
-NO_RENDER.add('help-open'); NO_RENDER.add('report-q'); NO_RENDER.add('help-back-solve');
+NO_RENDER.add('help-open'); NO_RENDER.add('report-q'); NO_RENDER.add('help-back-solve'); NO_RENDER.add('report-type'); NO_RENDER.add('help-back-weak');
 SHEETS.couponUse = () => {
   const s = UI.sheet, c = Pass.d.coupons.find(x => x.id === s.id), now = Math.max(0, dDiff(s.from, s.t)), after = dDiff(s.to, s.t);
   return `<div class="sheet-head"><h2 class="title-m">${esc(c.title)}을 쓸까요?</h2><p class="caption tert">플러스 <b class="brand-t">${c.days}일</b>이 남은 기간 뒤에 이어 붙어요</p></div>
