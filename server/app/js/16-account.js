@@ -235,7 +235,9 @@ Object.assign(ACT, {
   'coupon-use-ok': () => { const s = UI.sheet; Pass.use(s.id); UI.sheet = null; UI.toast(`플러스 ${Pass.d.coupons.find(c => c.id === s.id)?.days}일이 더해졌어요 · ${s.to}까지`); },
   'coupon-reg': () => { const err = Pass.register($('cp-code')?.value); UI.toast(err || '쿠폰을 등록했어요'); },
   'invite-share': async () => {
-    const text = Account.inviteText();
+    const text = Account.inviteText(), K = window.Capacitor?.Plugins?.KakaoShare;
+    // 앱: 카카오톡 친구·채팅방 목록을 바로 열어요 (카톡이 없으면 기본 공유 창)
+    if (K) { try { if ((await K.share({ text })).ok) return; UI.toast('카카오톡이 없어서 다른 앱으로 공유해요'); } catch (e) {} }
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
     ACT['invite-copy']();
   },
