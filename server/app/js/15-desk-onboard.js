@@ -82,7 +82,7 @@ const Onboard = {
 };
 document.addEventListener('input', e => {
   if (e.target.id === 'ob-q') { const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); }
-  if (e.target.id === 'find-q') { UI.findQ = e.target.value; const pos = e.target.selectionStart; UI.render(); const i = $('find-q'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }
+  if (e.target.id === 'find-q') { UI.findQ = e.target.value; const l = $('find-list'); if (l) l.innerHTML = V.findList(); }
   if (e.target.id === 'imp-exam-q') { const o = UI.examQ; o.q = e.target.value; const l = $('imp-exam-list'); if (l) l.innerHTML = ObExam.rows({ ...o, name: Shelf.exam(UI.imp?.examId)?.name }, 'imp-exam-name'); }
   if (e.target.dataset && e.target.dataset.imp === 'title' && UI.imp) UI.imp.title = e.target.value;   // 시험 고르기 시트를 열었다 닫아도 적은 이름 유지
   if (e.target.id === 'cf-exam-q') { const o = UI.examQ; o.q = e.target.value; const l = $('cf-exam-list'); if (l) l.innerHTML = ObExam.rows({ ...o, name: Shelf.exam(CardForm.draft().exam)?.name }, 'cf-exam-name'); }

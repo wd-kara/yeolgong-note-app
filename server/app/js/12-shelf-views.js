@@ -42,19 +42,25 @@ const SV = {
     const all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
     const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
     const cats = Object.keys(ObExam.CATS).filter(k => all.some(c => catOf(c) === k));
-    const hit = all.filter(c => (!cat || catOf(c) === cat) && (!q || [c.title, c.exam, c.desc].join(' ').toLowerCase().includes(q)));
     return `<div class="find-search">${ic('search', 'tert')}<input class="input" id="find-q" type="search" placeholder="교재 · 시험 이름으로 찾기" value="${esc(UI.findQ || '')}" autocomplete="off"></div>
       ${cats.length > 1 ? `<div class="chips scroll">${[['', '전체'], ...cats.map(k => [k, k])].map(([k, l]) => `<button class="chip ${cat === k ? 'on' : ''}" data-act="find-cat" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
-      <div class="sec-head"><h3>열공노트 교재 <em>${hit.length}</em></h3></div>
-      ${C.loading && !C.list ? '<p class="state">교재 목록을 불러오는 중…</p>' : ''}
-      ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
-      ${hit.map(c => this.storeItem(c)).join('')}
-      ${C.list && !hit.length ? `<p class="state">${all.length ? '찾는 교재가 없어요.' : '아직 제공하는 교재가 없어요.'}</p>` : ''}
+      <div id="find-list">${this.findList()}</div>
       <div class="sec-head"><h3>공개 교재</h3><span class="caption tert">준비 중</span></div>
       <div class="card state"><b>다른 사용자가 공개한 교재</b><p class="body-s" style="margin-top:6px">내가 만든 교재를 공개하고, 다른 사람이 공개한 교재를 받아 볼 수 있게 할 예정이에요.</p></div>
       <div class="sec-head"><h3>학원 제휴 교재</h3><span class="caption tert">준비 중</span></div>
       <div class="card state"><b>제휴 학원의 문제집</b><p class="body-s" style="margin-top:6px">구매하면 바로 책장에 들어오게 할 예정이에요.</p></div>
       <p class="note">교재나 표지가 바뀌면 '업데이트'가 떠요. 받은 교재는 내 책장에 들어가요.</p>`;
+  },
+  // 검색 결과 부분만 (검색창은 그대로 두고 이 부분만 바꿔야 한글 입력이 안 끊겨요)
+  findList() {
+    const C = Catalog, all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
+    const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
+    const hit = all.filter(c => (!cat || catOf(c) === cat) && (!q || [c.title, c.exam, c.desc].join(' ').toLowerCase().includes(q)));
+    return `<div class="sec-head"><h3>열공노트 교재 <em>${hit.length}</em></h3><button class="btn ghost sm reload-btn" data-act="store-reload" ${C.loading ? 'disabled' : ''}>${ic('refresh')}${C.loading ? '불러오는 중' : '새로고침'}</button></div>
+      ${C.loading && !C.list ? '<p class="state">교재 목록을 불러오는 중…</p>' : ''}
+      ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
+      ${hit.map(c => this.storeItem(c)).join('')}
+      ${C.list && !hit.length ? `<p class="state">${all.length ? '찾는 교재가 없어요.' : '아직 제공하는 교재가 없어요.'}</p>` : ''}`;
   },
   storeItem(c) {
     const id = c.builtin ? BUILTIN_BOOK : c.id, have = Shelf.book(id), busy = UI.storeBusy === c.id;
@@ -235,9 +241,10 @@ Object.assign(ACT, {
   'store-tab': v => { UI.storeTab = v; },
   'imp-exam': v => { if (UI.imp) UI.imp.examId = v; UI.sheet = null; },
   'imp-exam-name': v => { if (v) ACT['imp-exam'](ObExam.ensure(v)); },
-  'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; },
+  'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; UI.sheet = null; },
   'find-cat': v => { UI.findCat = v; },
-  'store-reload': () => { Catalog.list = null; Catalog.error = ''; Catalog.fetch().then(() => UI.render()); },
+  // 새로고침: 받던 목록은 그대로 보여 주고 새 목록이 오면 바꿔요 (실패하면 이전 목록 유지)
+  'store-reload': () => { if (Catalog.loading) return; const old = Catalog.list; Catalog.error = ''; const p = Catalog.fetch(); UI.render(); p.then(() => { if (Catalog.error && old) { Catalog.list = old; UI.toast('교재 목록을 새로 받지 못했어요.'); Catalog.error = ''; } else if (old) UI.toast('교재 목록을 새로 받았어요.'); UI.render(); }); },
   'store-get': async v => {
     const c = (Catalog.list || []).find(x => x.id === v); if (!c || UI.storeBusy) return;
     const upd = !!Shelf.book(c.builtin ? BUILTIN_BOOK : c.id);

@@ -185,3 +185,5 @@ textarea.input{font-family:inherit;padding:12px;line-height:1.55;min-height:96px
 .tree-sub{gap:12px;padding:10px 16px}.tree-sub .grow{flex:none;white-space:nowrap}.tree-sub .caption{text-align:right}
 /* 안내 문구(note) 위 간격 */
 .note{margin-top:12px;line-height:1.55}
+
+.reload-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;min-height:0}.reload-btn .ic{width:16px;height:16px}.sec-head .reload-btn{align-self:center}

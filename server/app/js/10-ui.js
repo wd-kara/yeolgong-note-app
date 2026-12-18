@@ -12,6 +12,7 @@ const ICON = {
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="${n === 'star' && cls.includes('fill') ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 ICON.study = ICON.question;
 const TABS = [['home', '홈'], ['study', '학습카드'], ['shelf', '교재'], ['desk', '내 책상']];
+ICON.refresh = '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>';
 ICON.search = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>';
 ICON.shelf = '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.8-1 2.2 15.5-3.8 1z"/>';
 // 화면 → 하단 탭 (여기 없는 화면은 홈)
