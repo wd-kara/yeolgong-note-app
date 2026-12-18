@@ -101,7 +101,9 @@ const SV = {
     return `${m.error ? `<div class="banner bad">${esc(m.error)}</div>` : ''}
       ${m.ok ? `<div class="card" style="margin-top:12px"><b class="${m.ok.length ? 'ok-t' : 'bad-t'}">문제 ${m.ok.length}개 인식 · 오류 ${m.errors.length}개</b>${m.errors.length ? `<p class="note">${m.errors.slice(0, 3).map(esc).join('<br>')}${m.errors.length > 3 ? '<br>…' : ''}</p>` : ''}${m.ok[0] ? `<p class="caption tert" style="margin-top:8px">미리보기 · 1번</p><p class="body-s">${esc(m.ok[0].question)}</p><p class="caption tert">보기 4개 · 정답 ${m.ok[0].acceptedAnswers.map(n => MARKS[n - 1]).join(',')}</p>` : ''}</div>
         ${m.ok.length ? `<p class="field-label">교재 이름</p><input class="input" data-imp="title" value="${esc(m.title || '')}">
-        <p class="field-label">시험</p><select class="input" data-imp="examId">${Shelf.data.exams.map(e => `<option value="${e.id}" ${e.id === (m.examId || AddFlow.examId()) ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
+        <p class="field-label">시험</p>${(() => { if (m.examId === undefined) m.examId = AddFlow.card() ? AddFlow.examId() || '' : '';  // 기본 선택 없음 (학습카드 만들던 중이면 그 카드의 시험)
+          const lb = m.examId === IMP_FREE ? '시험 없이 · 자유공부' : Shelf.exam(m.examId)?.name || '';
+          return `<button class="input select-btn ${lb ? '' : 'ph'}" data-act="sheet-open" data-v="impExam"><span>${esc(lb || '시험을 선택하세요')}</span>${ic('down', 'tert')}</button>`; })()}
         <p class="field-label">과목 (파일에서 찾은 과목)</p><div class="chips">${[...new Set(m.ok.map(q => q.subject))].map(s => `<span class="chip on">${esc(s)} ${m.ok.filter(q => q.subject === s).length}</span>`).join('')}</div>` : ''}` : ''}`;
   },
   phoneImport() {
@@ -117,7 +119,18 @@ const SV = {
       cta: `<button class="btn primary l" data-act="imp-save" ${m.ok && m.ok.length && !m.saving ? '' : 'disabled'}>${m.saving ? '저장 중…' : '책장에 추가'}</button>` };
   }
 };
+const IMP_FREE = 'free';   // 교재 추가 때 '시험 없이 · 자유공부' (어느 시험에도 연결 안 함)
 const SHEETS = {
+  // 교재 추가 화면의 시험 고르기 (아래에서 올라오는 시트: 자유공부 · 내 시험 · 시험 찾기)
+  impExam() {
+    const m = UI.imp || {}, o = UI.examQ || (UI.examQ = { q: '', cat: '전체' });
+    return `<div class="sheet-head"><h2>시험 고르기</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+      <div class="sheet-body"><button class="pick-row ${m.examId === IMP_FREE ? 'on' : ''}" data-act="imp-exam" data-v="${IMP_FREE}"><span class="radio"></span><span class="grow"><b>시험 없이 · 자유공부</b><span class="caption tert">시험에 묶지 않고 교재만 책장에 넣어요</span></span></button>
+      ${Shelf.data.exams.length ? `<p class="field-label">내 시험</p>${Shelf.data.exams.map(e => `<button class="pick-row ${m.examId === e.id ? 'on' : ''}" data-act="imp-exam" data-v="${e.id}"><span class="radio"></span><span class="grow"><b>${esc(e.name)}</b><span class="caption tert">교재 ${Shelf.booksOf(e.id).length}권 · ${Shelf.ddayText(e)}</span></span></button>`).join('')}` : ''}
+      <p class="field-label">다른 시험 찾기</p><input class="input" id="imp-exam-q" type="search" placeholder="시험 이름으로 찾기 · 없으면 그대로 추가" value="${esc(o.q)}" autocomplete="off">
+      <div class="chips scroll" style="margin-top:8px">${['전체', ...Object.keys(ObExam.CATS)].map(c => `<button class="chip ${o.cat === c ? 'on dark' : ''}" data-act="cf-exam-cat" data-v="${c}">${c}</button>`).join('')}</div>
+      <div id="imp-exam-list" style="margin-top:8px">${ObExam.rows({ ...o, name: Shelf.exam(m.examId)?.name }, 'imp-exam-name')}</div></div>`;
+  },
   addbook() {
     return `<div class="sheet-head"><h2>교재 추가</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
       <div class="sheet-body"><p class="body-s muted" style="margin-bottom:12px">어떤 방식으로 교재를 가져올까요?</p>
@@ -220,6 +233,8 @@ Object.assign(ACT, {
   },
   'book-del': v => { const b = Shelf.book(v); UI.confirm(`'${b.title}'을(를) 책장에서 지울까요?`, '이 기기의 교재 사본과 시험 연결이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.', '삭제', () => { Shelf.removeBook(v); Shelf.commit('교재를 지웠어요'); }); },
   'store-tab': v => { UI.storeTab = v; },
+  'imp-exam': v => { if (UI.imp) UI.imp.examId = v; UI.sheet = null; },
+  'imp-exam-name': v => { if (v) ACT['imp-exam'](ObExam.ensure(v)); },
   'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; },
   'find-cat': v => { UI.findCat = v; },
   'store-reload': () => { Catalog.list = null; Catalog.error = ''; Catalog.fetch().then(() => UI.render()); },
@@ -238,9 +253,11 @@ Object.assign(ACT, {
   'tpl-copy': () => { navigator.clipboard?.writeText(UI.sheet.csv).then(() => UI.toast('양식을 복사했어요. 메모장이나 엑셀에 붙여 넣고 .csv로 저장하세요'), () => UI.toast('복사가 막혀 있어요. 글자를 길게 눌러 복사해 주세요')); },
   'imp-save': async () => {
     const m = UI.imp; if (!m?.ok?.length || m.saving) return;
-    m.title = document.querySelector('[data-imp=title]')?.value.trim() || m.title; m.examId = document.querySelector('[data-imp=examId]')?.value || Shelf.data.current;
+    m.title = document.querySelector('[data-imp=title]')?.value.trim() || m.title;
+    if (!m.examId) { UI.toast('시험을 선택해 주세요. 시험이 없으면 "시험 없이 · 자유공부"를 고르세요'); UI.sheet = { type: 'impExam' }; UI.render(); return; }
+    const exam = m.examId === IMP_FREE ? null : m.examId;
     m.saving = true; m.error = ''; UI.render();
-    try { const id = await Shelf.addImported(m.title || '새 교재', m.from === 'drive' ? 'drive' : 'phone', m.ok, m.examId); Shelf.data.current = m.examId; if (!AddFlow.done(id)) { UI.imp = null; UI.go('shelf'); } Shelf.commit(`'${m.title}' 교재를 책장에 추가했어요 (문제 ${m.ok.length}개)`); }
+    try { const id = await Shelf.addImported(m.title || '새 교재', m.from === 'drive' ? 'drive' : 'phone', m.ok, exam); if (exam) Shelf.data.current = exam; if (!AddFlow.done(id)) { UI.imp = null; UI.go('shelf'); } Shelf.commit(`'${m.title}' 교재를 책장에 추가했어요 (문제 ${m.ok.length}개)`); }
     catch (e) { m.saving = false; m.error = e.message; UI.render(); }
   }
 });
