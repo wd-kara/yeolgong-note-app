@@ -1104,7 +1104,7 @@ function applyNotes_(qs, rows) {
     const same = notes.map((n, i) => [n, i]).filter(([n]) => n.topic === String(q.topic || '').trim());
     // 대·중분류까지 맞는 줄을 먼저, 없으면 유형 이름만 같은 줄 (한 유형이 여러 중분류에 걸쳐 있어도 핵심정리가 다 붙게)
     const exact = same.filter(([n]) => (!n.middle || n.middle === q.categoryMiddle) && (!n.large || n.large === q.categoryLarge)), hit = exact.length ? exact : same;
-    if (hit.length) { q.typeNote = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
+    if (hit.length) { const n0 = hit[0][0]; q.typeNote = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; q.typeLarge = n0.large || q.categoryLarge; q.typeMiddle = n0.middle || q.categoryMiddle; }  // 핵심이론 탭 = 유형 목록 (탭 줄의 대·중분류로 묶어요, 12/18 결정)
   }
   return qs;
 }

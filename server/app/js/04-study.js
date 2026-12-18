@@ -70,7 +70,10 @@ const Type = {
   of(qs, lv = 'topic') {
     const fn = LEVELS[lv][1], m = new Map();
     [...qs].sort(byBank).forEach(q => { const k = fn(q); if (!m.has(k)) m.set(k, []); m.get(k).push(q); });
-    return [...m.keys()].map((k, i) => this.info(k, m.get(k), i));
+    // 핵심이론 탭에 적은 순서가 있으면 그 순서, 없으면 교재 문제 순서
+    const no = k => Math.min(...m.get(k).map(q => q.noteOrder ?? Infinity));
+    const keys = [...m.keys()].map((k, i) => [k, no(k), i]).sort((a, b) => (a[1] - b[1]) || (a[2] - b[2])).map(x => x[0]);
+    return keys.map((k, i) => this.info(k, m.get(k), i));
   },
   groups(sub = ALL, lv = 'topic') { return this.of(sub === ALL ? Store.all : Store.all.filter(q => q.subject === sub), lv); },
   info(key, qs, index) {

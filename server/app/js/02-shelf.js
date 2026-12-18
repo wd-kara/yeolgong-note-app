@@ -223,7 +223,7 @@ const Importer = {
       const same = notes.map((n, i) => [n, i]).filter(([n]) => n.topic === String(q.topic || '').trim());
       // 대·중분류까지 맞는 줄을 먼저, 없으면 유형 이름만 같은 줄 (한 유형이 여러 중분류에 걸쳐 있어도 핵심정리가 다 붙게)
       const exact = same.filter(([n]) => (!n.middle || n.middle === q.categoryMiddle) && (!n.large || n.large === q.categoryLarge)), hit = exact.length ? exact : same;
-      if (hit.length) { q.typeNote = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; }
+      if (hit.length) { const n0 = hit[0][0]; q.typeNote = hit.map(([n]) => n.text).join('\n\n'); q.noteOrder = hit[0][1]; q.typeLarge = n0.large || q.categoryLarge; q.typeMiddle = n0.middle || q.categoryMiddle; }  // 핵심이론 탭 = 유형 목록 (탭 줄의 대·중분류로 묶어요, 12/18 결정)
     }
     return qs;
   },
@@ -248,7 +248,7 @@ const Importer = {
         ok.push({ id: String(r.id || i + 1), subject: String(r.subject).trim(), year: Number(r.year) || yr, exam: Number(r.exam) || 1, number: Number(r.number) || i + 1,
           topic: String(r.topic || ''), categoryLarge: String(r.categoryLarge || '미분류'), categoryMiddle: String(r.categoryMiddle || '미분류'),
           question: String(r.question).trim(), ...shape,
-          reference: String(r.reference || ''), source: String(r.source || ''), explanationText: String(r.explanationText || ''), summary: String(r.summary || '').trim(), ...(r.typeNote ? { typeNote: String(r.typeNote) } : {}), ...(r.noteOrder != null ? { noteOrder: +r.noteOrder } : {}), keywords: jsonish(r.keywords, []), highlights: jsonish(r.highlights, {}) });
+          reference: String(r.reference || ''), source: String(r.source || ''), explanationText: String(r.explanationText || ''), summary: String(r.summary || '').trim(), ...(r.typeNote ? { typeNote: String(r.typeNote) } : {}), ...(r.noteOrder != null ? { noteOrder: +r.noteOrder } : {}), ...(r.typeLarge ? { typeLarge: String(r.typeLarge), typeMiddle: String(r.typeMiddle || '') } : {}), keywords: jsonish(r.keywords, []), highlights: jsonish(r.highlights, {}) });
       } catch (e) { errors.push(`${i + 2}번째 줄: ${e.message}`); }
     });
     return { ok, errors };

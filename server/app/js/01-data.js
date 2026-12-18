@@ -33,8 +33,9 @@ function setFlag(id, v) {
   if (v) Store.flags[id] = true; else delete Store.flags[id];
   store(CFG.keys.flags, Store.flags);
 }
-const majorOf = q => q.subject + ' / ' + (q.categoryLarge || '미분류');
-const middleOf = q => majorOf(q) + ' / ' + (q.categoryMiddle || '미분류');
+// 유형 묶음: 핵심이론 탭에 있는 유형이면 탭에 적은 대·중분류로 (한 유형이 여러 중분류에 걸쳐 있어도 하나로, 12/18 결정)
+const majorOf = q => q.typeLarge ? q.typeLarge : q.subject + ' / ' + (q.categoryLarge || '미분류');  // 탭 유형은 과목이 달라도 하나
+const middleOf = q => majorOf(q) + ' / ' + (q.typeMiddle || q.categoryMiddle || '미분류');
 const topicOf = q => middleOf(q) + ' / ' + (q.topic || '미분류');
 const subjectMatch = (q, s) => s === ALL || q.subject === s;
 const leaf = s => String(s).split(' / ').at(-1);
