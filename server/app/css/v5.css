@@ -154,3 +154,34 @@
 .th-meta{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:8px;margin:0 0 4px}.th-meta>.caption{min-width:0;flex:1}.th-meta>.chip{flex:none}
 /* 고르기 칸 (아래 시트를 여는 버튼형 입력) */
 .select-btn{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;cursor:pointer}.select-btn.ph>span{color:var(--color-text-tertiary)}.select-btn .ic{width:18px;height:18px;flex:none}
+
+/* ── V4.14.11 폼·박스 간격 정리 (버튼 모양은 그대로, 여백·정렬만) ── */
+/* 목록 줄: 아이콘 옆 글 칸이 남은 폭을 다 써서 글이 왼쪽에 붙게 (이용 기간·고객센터 등에서 가운데로 떠 있던 것) */
+.row>.grow{flex:1 1 auto;text-align:left;align-items:flex-start}
+.group .row{padding-top:8px;padding-bottom:8px}
+/* 폼 라벨: 위 칸과 띄우고 아래 입력칸과 8px (1:1 문의·오류신고 화면에서 라벨이 입력칸에 붙어 있던 것) */
+.label{display:block;font-size:13px;font-weight:600;color:var(--color-text-secondary);margin:20px 0 8px}
+.label:first-child{margin-top:4px}
+.field-label{margin:20px 0 8px;font-weight:600}
+.card+.label,.card+.field-label,section.card+.label{margin-top:24px}
+/* 여러 줄 입력칸: 위아래 안쪽 여백 + 줄 간격 */
+textarea.input{font-family:inherit;padding:12px;line-height:1.55;min-height:96px;resize:vertical;letter-spacing:0;word-spacing:normal}
+.input+.input,.input+.btn.l{margin-top:12px}
+/* 칩 묶음: 줄바꿈될 때 위아래 간격 */
+.chips{row-gap:8px}
+/* 카드끼리 붙지 않게 (목록 카드·안내 카드) */
+.card+.card{margin-top:12px}
+.card>p.body-s,.card>.body-s{margin-top:6px}
+/* 토글 줄: 제목과 설명 사이 */
+.row.toggle>span>b+.caption{margin-left:6px}
+.row.toggle{gap:12px;padding:12px 0}
+/* 바텀시트 머리: 제목이 길면 설명을 아래 줄로 */
+.sheet-head{flex-wrap:wrap;row-gap:4px;padding-top:16px;padding-bottom:4px}
+.sheet-head>p{flex-basis:100%;margin:0}
+.sheet-body{padding-top:12px}
+/* 책장 표지 아래 글: 줄 간격 */
+.book-card .caption{line-height:17px}
+/* 시험 관리 트리: 머리 줄 글자 줄바꿈 정리 */
+.tree-sub{gap:12px;padding:10px 16px}.tree-sub .grow{flex:none;white-space:nowrap}.tree-sub .caption{text-align:right}
+/* 안내 문구(note) 위 간격 */
+.note{margin-top:12px;line-height:1.55}
