@@ -51,7 +51,7 @@ function cardActs(c, big = false) {
   const b = (act, cls, icon, label, sub) => `<button class="ca ${cls}" data-act="${act}" data-v="${c.id}">${ic(icon)}<span><b>${big ? label : label.replace(' 10문제', '').replace('취약유형 ', '')}</b>${big && sub ? `<small>${sub}</small>` : ''}</span></button>`;
   return `<div class="card-acts ${big ? 'big' : ''}">${b('card-open', 'main', 'play', '이어서 학습', !st.total ? '교재를 먼저 추가해 주세요' : st.finished ? '다음 회독 시작' : `${st.pos + 1}번째 문제부터`)}
     ${b('cram-open', 'hot', 'stats', '벼락치기 10문제', going ? `풀던 판 ${s.pos} / ${s.ids.length}` : `${i.lap}바퀴째 ${i.passed} / ${i.types}유형`)}
-    ${w ? b('weak-open', 'th', 'book', '취약유형 이론학습', '다음: ' + esc(w.label)) : b('weak-none', 'th off', 'book', '취약유형 이론학습', '이 교재에는 핵심정리가 없어요')}</div>`;
+    ${w ? b('weak-open', 'th', 'book', '취약유형 이론학습', '다음: ' + esc(w.label)) : b('weak-none', 'th off', 'book', '취약유형 이론학습', '이 교재에는 핵심이론이 없어요')}</div>`;
 }
 SHEETS.homeCard = () => `<div class="sheet-head"><h2 class="title-m">홈에 보여 줄 학습카드</h2></div><div class="sheet-body">${Cards.sorted().map(x => { const st = Cards.stats(x); return `<button class="pick-row ${x.id === Cards.last()?.id ? 'on' : ''}" data-act="home-card" data-v="${x.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(Cards.title(x))}</b><span class="caption tert">${st.round}회독 · ${st.pos} / ${st.total}${st.rate === null ? '' : ' · 정답률 ' + st.rate + '%'}</span></span></button>`; }).join('')}</div>`;
 V.home = () => Home.view();

@@ -872,7 +872,7 @@ Shelf.init();
 /* 휴대폰 파일 → 문제 목록 (CSV · JSON · 엑셀). 열 이름은 한글·영문 둘 다 받아요. */
 const IMPORT_COLS = {
   subject: ['subject', '과목'], question: ['question', '문제', '지문'], option1: ['option1', '보기1', '①'], option2: ['option2', '보기2', '②'], option3: ['option3', '보기3', '③'], option4: ['option4', '보기4', '④'], option5: ['option5', '보기5', '⑤'],
-  answer: ['answer', '정답'], explanationText: ['explanationText', 'explanation', '해설', '상세해설'], summary: ['summary', '핵심정리'], year: ['year', '연도'], exam: ['exam', '회차'], number: ['number', '번호'],
+  answer: ['answer', '정답'], explanationText: ['explanationText', 'explanation', '해설', '상세해설'], summary: ['summary', '핵심이론', '핵심정리'], year: ['year', '연도'], exam: ['exam', '회차'], number: ['number', '번호'],
   topic: ['topic', '유형', '세부유형'], categoryLarge: ['categoryLarge', '대분류'], categoryMiddle: ['categoryMiddle', '중분류'], id: ['id', '문항ID'],
   explanation1: ['explanation1', '해설1'], explanation2: ['explanation2', '해설2'], explanation3: ['explanation3', '해설3'], explanation4: ['explanation4', '해설4'], explanation5: ['explanation5', '해설5']
 };
@@ -908,7 +908,7 @@ const Importer = {
   notes(rows) {
     if (!rows || rows.length < 2) return [];
     const h = rows[0].map(x => String(x).trim().toLowerCase()), f = names => h.findIndex(x => names.includes(x));
-    const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']), O = f(['순서', '번호', 'order', 'no']);
+    const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심이론', '핵심정리', '내용', 'summary', '정리']), O = f(['순서', '번호', 'order', 'no']);
     if (T < 0 || X < 0) return [];
     // '순서' 열(선택): 숫자가 있으면 그 순서로, 비어 있으면 숫자 있는 줄 뒤에 적힌 순서대로
     const num = r => { const v = parseFloat(String(O < 0 ? '' : r[O] ?? '').replace(/[^\d.]/g, '')); return isNaN(v) ? Infinity : v; };
@@ -928,7 +928,7 @@ const Importer = {
   // 엑셀: 첫 탭 = 문제, '핵심정리' 탭이 있으면 같이 읽어요
   async xlsxBook(buf) {
     await this.lib();
-    const wb = XLSX.read(buf, { type: 'array' }), name = wb.SheetNames.find(n => String(n).trim() === '핵심정리');
+    const wb = XLSX.read(buf, { type: 'array' }), name = wb.SheetNames.find(n => ['핵심이론', '핵심정리'].includes(String(n).trim()));
     return { list: this.table(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })), notes: name ? XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }) : [] };
   },
   async lib() {
@@ -965,7 +965,7 @@ const Importer = {
   template() {
     // 핵심정리 = 이 문제에만 나오는 정리(선택). 유형 공통 정리는 엑셀 양식의 '핵심정리' 탭에(이론학습에는 유형마다 하나씩).
     // 상세해설 = 교재 원문 해설, 해설1~5 = 선지(보기)별 해설(함정 포인트도 여기에). 쓰지 않는 칸은 비워 두면 돼요.
-    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '핵심정리', '상세해설', '해설1', '해설2', '해설3', '해설4', '해설5', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
+    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '핵심이론', '상세해설', '해설1', '해설2', '해설3', '해설4', '해설5', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
     const ex = [['보험업법', '보험업법상 보험회사에 관한 설명으로 옳은 것은? (4지선다: 보기5·해설5는 비워 두기)', '첫 번째 보기', '두 번째 보기', '세 번째 보기', '네 번째 보기', '', '3', '이 문제에만 나오는 정리 (선택)', '교재에 실린 해설 원문을 그대로', '①이 틀린 이유', '②가 틀린 이유', '③이 맞는 이유', '④가 틀린 이유', '', '2024', '47', '1', '보험업', '보험회사', '자본금', 'A001'],
       ['보험업법', '5지선다 예시: 옳지 않은 것은?', '보기 1', '보기 2', '보기 3', '보기 4', '보기 5', '5', '', '', '보기1 해설', '보기2 해설', '보기3 해설', '보기4 해설', '보기5 해설', '2024', '47', '2', '보험업', '보험회사', '', 'A002'],
       ['보험업법', '주관식 예시: 보험업법상 보험회사의 최저 자본금은? (보기 칸을 모두 비우면 주관식, 정답이 여러 개면 | 로 구분)', '', '', '', '', '', '300억원|300억', '', '주관식은 상세해설 칸만 써도 돼요', '', '', '', '', '', '2024', '47', '3', '보험업', '보험회사', '', 'A003']];
@@ -1410,7 +1410,7 @@ const Weak = {
   pos(sc) { return Prog.state.weak[sc.key] || {}; },
   // 홈에서 열기: 지난번 본 유형의 다음 유형
   open(id) {
-    const sc = this.scope(id), l = this.list(sc); if (!l.length) { UI.toast('핵심정리가 있는 교재가 없어요'); return; }
+    const sc = this.scope(id), l = this.list(sc); if (!l.length) { UI.toast('핵심이론이 있는 교재가 없어요'); return; }
     const i = l.findIndex(g => g.key === this.pos(sc).key); if (UI.view !== 'weak') (UI.backOf || (UI.backOf = {})).weak = UI.view;
     this.show(sc, l[i < 0 ? 0 : (i + 1) % l.length].key);
   },
@@ -1531,7 +1531,7 @@ const ACT = {
   'home-card': v => { Prog.state.last = v; Prog.save(); UI.sheet = null; },
   'weak-step': v => Weak.step(Number(v)),
   'weak-back': () => goBack('home'),
-  'weak-none': () => UI.toast('이 교재에는 핵심정리가 없어요. 교재 파일에 핵심정리 탭이나 칸을 넣으면 열려요'),
+  'weak-none': () => UI.toast('이 교재에는 핵심이론이 없어요. 교재 파일에 핵심이론 탭이나 칸을 넣으면 열려요'),
   'type-solve': v => { const g = typeOfWeak(v); if (g) Side.begin({ kind: 'quick', ids: g.qs.map(q => q.id), label: '유형 문제풀이 · ' + g.label }); },
   'type-wrong': v => { const g = typeOfWeak(v), ids = g ? g.qs.filter(isWrong).map(q => q.id) : []; if (ids.length) Side.begin({ kind: 'quick', ids, label: '오답 풀기 · ' + g.label }); else UI.toast('이 유형에 틀린 문제가 없어요'); },
   'type-go': v => ACT['type-solve'](v),
@@ -1763,7 +1763,7 @@ const V = {
   },
   // V4.9: 정답 확인 후 보기 바로 아래에 그 보기의 해설 (정답·내 선택은 펼침, 나머지는 눌러서 보기)
   optExp(q, i, ok, mine, hl, reading) {
-    const t = q.explanations?.[i]; if (!t || reading) return '';  // 회독 모드는 보기별 해설 없이 아래 핵심정리·상세해설로
+    const t = q.explanations?.[i]; if (!t || reading) return '';  // 회독 모드는 보기별 해설 없이 아래 상세해설·핵심이론으로
     const body = mark(t, hl.gpt), cls = ok ? 'ok' : mine ? 'bad' : '';
     return ok || mine ? `<div class="optx ${cls}">${body}</div>` : `<details class="optx"><summary>해설 보기</summary><div>${body}</div></details>`;
   },
@@ -1782,10 +1782,10 @@ const V = {
     const histLine = `회독 ${totalRead(h)} · <span class="ok-t">정답 ${h.correct}</span> · <span class="bad-t">오답 ${h.wrong}${h.unanswered ? ` (미응답 ${h.unanswered})` : ''}</span> · 정답률 ${rateOf(h) === null ? '—' : rateOf(h) + '%'} · 연속 정답 ${h.streak}${h.legacy ? ' · 구버전 오답 이력' : ''}`;
     const verdict = !reveal ? '' : reading ? `<div class="verdict">${ic('check')} 회독 학습 · 정답 ${label}</div>`
       : sel === null ? `<div class="verdict no">미응답 오답 · 정답 ${label}</div>` : isCorrect(q, sel) ? `<div class="verdict ok">${ic('check')} 정답이에요 · ${label}</div>` : `<div class="verdict no">오답이에요 · 정답은 ${label}</div>`;
-    // 해설 = 핵심정리(AI 정리) + 상세해설(교재 원문). 내용이 없는 칸은 제목까지 숨겨요. [해설 다 열어두기/다 닫아두기]로 둘 다 접고 펴요
+    // 해설 = 상세해설(교재 원문) → 핵심이론(유형 공통·문제별 정리, 예전 이름 핵심정리) 순서 (12/18 사용자). 내용이 없는 칸은 제목까지 숨겨요. [해설 다 열어두기/다 닫아두기]로 둘 다 접고 펴요
     const notes = [...new Set([q.typeNote, q.summary].map(t => String(t || '').trim()).filter(Boolean))];  // 유형 공통 → 이 문제만
-    const blocks = [notes.length ? `<section class="xp xp-sum"><h4>핵심정리</h4>${notes.map(t => `<div class="in">${esc(t).replace(/\n/g, '<br>')}</div>`).join('')}</section>` : '',
-      q.explanationText ? `<section class="xp xp-orig"><h4>상세해설</h4><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${mark(q.explanationText, hl.original)}</div>${q.source ? `<p class="ref">${esc(q.source)}</p>` : ''}</div></section>` : ''].filter(Boolean);
+    const blocks = [q.explanationText ? `<section class="xp xp-orig"><h4>상세해설</h4><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${mark(q.explanationText, hl.original)}</div>${q.source ? `<p class="ref">${esc(q.source)}</p>` : ''}</div></section>` : '',
+      notes.length ? `<section class="xp xp-sum"><h4>핵심이론</h4>${notes.map(t => `<div class="in">${esc(t).replace(/\n/g, '<br>')}</div>`).join('')}</section>` : ''].filter(Boolean);
     const expl = show ? blocks.join('') : '';
     const segs = `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span></div>${Side.s?.kind === 'cram' && x.label === Side.s.label ? `<p class="cram-line">${Cram.line(Side.s, x.pos)}</p>` : ''}${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;
     const last = x.pos === x.total - 1;
@@ -1998,7 +1998,7 @@ const SHEETS = {
   },
   template() {
     return `<div class="sheet-head"><h2>교재 양식 (CSV)</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
-      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">엑셀 양식에는 열 설명과 예시 문제가 들어 있어요. 첫 줄은 열 이름이에요. 둘째 줄부터 한 줄에 한 문제씩 적고 .csv로 저장해 올리면 돼요. 정답이 여러 개면 "3,4"처럼 적어요. 엑셀로 만들어도 같은 열 이름이면 돼요.<br><b>핵심정리</b>: 문제 줄의 '핵심정리' 칸은 그 문제에만, 엑셀 양식 '핵심정리' 탭(유형별)은 그 유형 문제 모두에 나와요. 이론학습에는 유형마다 하나씩 보여요. 탭은 .xlsx·구글 시트에서만 돼요.</p>
+      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">엑셀 양식에는 열 설명과 예시 문제가 들어 있어요. 첫 줄은 열 이름이에요. 둘째 줄부터 한 줄에 한 문제씩 적고 .csv로 저장해 올리면 돼요. 정답이 여러 개면 "3,4"처럼 적어요. 엑셀로 만들어도 같은 열 이름이면 돼요.<br><b>핵심이론</b>: 문제 줄의 '핵심이론' 칸은 그 문제에만, 엑셀 양식 '핵심이론' 탭(유형별)은 그 유형 문제 모두에 나와요. 이론학습에는 유형마다 하나씩 보여요. 탭은 .xlsx·구글 시트에서만 돼요.</p>
       <textarea class="input" readonly style="height:140px;padding:10px;font-size:12px;line-height:18px">${esc(UI.sheet.csv)}</textarea></div>
       <div class="sheet-foot"><button class="btn secondary l" data-act="tpl-copy">복사</button><button class="btn secondary l" data-act="tpl-file" data-v="csv">CSV 받기</button><button class="btn primary l" data-act="tpl-file" data-v="xlsx">엑셀 받기</button></div>`;
   },
@@ -2173,7 +2173,7 @@ function cardActs(c, big = false) {
   const b = (act, cls, icon, label, sub) => `<button class="ca ${cls}" data-act="${act}" data-v="${c.id}">${ic(icon)}<span><b>${big ? label : label.replace(' 10문제', '').replace('취약유형 ', '')}</b>${big && sub ? `<small>${sub}</small>` : ''}</span></button>`;
   return `<div class="card-acts ${big ? 'big' : ''}">${b('card-open', 'main', 'play', '이어서 학습', !st.total ? '교재를 먼저 추가해 주세요' : st.finished ? '다음 회독 시작' : `${st.pos + 1}번째 문제부터`)}
     ${b('cram-open', 'hot', 'stats', '벼락치기 10문제', going ? `풀던 판 ${s.pos} / ${s.ids.length}` : `${i.lap}바퀴째 ${i.passed} / ${i.types}유형`)}
-    ${w ? b('weak-open', 'th', 'book', '취약유형 이론학습', '다음: ' + esc(w.label)) : b('weak-none', 'th off', 'book', '취약유형 이론학습', '이 교재에는 핵심정리가 없어요')}</div>`;
+    ${w ? b('weak-open', 'th', 'book', '취약유형 이론학습', '다음: ' + esc(w.label)) : b('weak-none', 'th off', 'book', '취약유형 이론학습', '이 교재에는 핵심이론이 없어요')}</div>`;
 }
 SHEETS.homeCard = () => `<div class="sheet-head"><h2 class="title-m">홈에 보여 줄 학습카드</h2></div><div class="sheet-body">${Cards.sorted().map(x => { const st = Cards.stats(x); return `<button class="pick-row ${x.id === Cards.last()?.id ? 'on' : ''}" data-act="home-card" data-v="${x.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(Cards.title(x))}</b><span class="caption tert">${st.round}회독 · ${st.pos} / ${st.total}${st.rate === null ? '' : ' · 정답률 ' + st.rate + '%'}</span></span></button>`; }).join('')}</div>`;
 V.home = () => Home.view();
@@ -2581,7 +2581,7 @@ const Help = {
     ['학습카드 만들기', '학습카드는 "어떤 교재를, 어떤 순서로" 풀지 정한 묶음이에요. 학습카드 탭에서 + 를 눌러 만들어요.'],
     ['이어서 학습', '홈의 이어서 학습은 마지막으로 공부한 학습카드를 그 자리부터 열어요.'],
     ['벼락치기 10문제', '틀린 유형부터 유형마다 1문제씩 10문제를 풀어요. 맞힌 유형은 뒤로, 틀린 유형은 다른 문제로 다시 나와요.'],
-    ['5분 취약유형 이론학습', '핵심정리가 있는 교재에서 약한 유형의 핵심정리를 하나씩 읽어요. 닫았다 열면 다음 유형부터 이어져요.'],
+    ['5분 취약유형 이론학습', '핵심이론이 있는 교재에서 약한 유형의 핵심이론을 하나씩 읽어요. 닫았다 열면 다음 유형부터 이어져요.'],
     ['교재 추가', '내 책상 > 교재 관리에서 열공노트 교재, 구글 시트, 휴대폰 파일(엑셀·CSV)로 넣을 수 있어요.']],
   FAQ: [['학습 기록은 어디에 저장되나요?', '무료는 이 기기에, 플러스(구글 로그인)는 내 구글 드라이브에 저장돼서 다른 기기에서도 이어서 공부할 수 있어요.'],
     ['쿠폰은 어떻게 쓰나요?', '내 책상 > 쿠폰함에서 코드를 등록한 뒤 사용하기를 누르면 남은 기간 뒤에 날짜가 이어 붙어요.'],

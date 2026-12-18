@@ -33,7 +33,7 @@ const V = {
   },
   // V4.9: 정답 확인 후 보기 바로 아래에 그 보기의 해설 (정답·내 선택은 펼침, 나머지는 눌러서 보기)
   optExp(q, i, ok, mine, hl, reading) {
-    const t = q.explanations?.[i]; if (!t || reading) return '';  // 회독 모드는 보기별 해설 없이 아래 핵심정리·상세해설로
+    const t = q.explanations?.[i]; if (!t || reading) return '';  // 회독 모드는 보기별 해설 없이 아래 상세해설·핵심이론으로
     const body = mark(t, hl.gpt), cls = ok ? 'ok' : mine ? 'bad' : '';
     return ok || mine ? `<div class="optx ${cls}">${body}</div>` : `<details class="optx"><summary>해설 보기</summary><div>${body}</div></details>`;
   },
@@ -52,10 +52,10 @@ const V = {
     const histLine = `회독 ${totalRead(h)} · <span class="ok-t">정답 ${h.correct}</span> · <span class="bad-t">오답 ${h.wrong}${h.unanswered ? ` (미응답 ${h.unanswered})` : ''}</span> · 정답률 ${rateOf(h) === null ? '—' : rateOf(h) + '%'} · 연속 정답 ${h.streak}${h.legacy ? ' · 구버전 오답 이력' : ''}`;
     const verdict = !reveal ? '' : reading ? `<div class="verdict">${ic('check')} 회독 학습 · 정답 ${label}</div>`
       : sel === null ? `<div class="verdict no">미응답 오답 · 정답 ${label}</div>` : isCorrect(q, sel) ? `<div class="verdict ok">${ic('check')} 정답이에요 · ${label}</div>` : `<div class="verdict no">오답이에요 · 정답은 ${label}</div>`;
-    // 해설 = 핵심정리(AI 정리) + 상세해설(교재 원문). 내용이 없는 칸은 제목까지 숨겨요. [해설 다 열어두기/다 닫아두기]로 둘 다 접고 펴요
+    // 해설 = 상세해설(교재 원문) → 핵심이론(유형 공통·문제별 정리, 예전 이름 핵심정리) 순서 (12/18 사용자). 내용이 없는 칸은 제목까지 숨겨요. [해설 다 열어두기/다 닫아두기]로 둘 다 접고 펴요
     const notes = [...new Set([q.typeNote, q.summary].map(t => String(t || '').trim()).filter(Boolean))];  // 유형 공통 → 이 문제만
-    const blocks = [notes.length ? `<section class="xp xp-sum"><h4>핵심정리</h4>${notes.map(t => `<div class="in">${esc(t).replace(/\n/g, '<br>')}</div>`).join('')}</section>` : '',
-      q.explanationText ? `<section class="xp xp-orig"><h4>상세해설</h4><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${mark(q.explanationText, hl.original)}</div>${q.source ? `<p class="ref">${esc(q.source)}</p>` : ''}</div></section>` : ''].filter(Boolean);
+    const blocks = [q.explanationText ? `<section class="xp xp-orig"><h4>상세해설</h4><div class="in">${changed ? `<p class="note" style="margin:0 0 8px">교재 원문 번호 유지 · ${order.map((i, j) => `현재 ${MARKS[j]} = 원문 ${MARKS[i]}`).join(' · ')}</p>` : ''}<div class="orig">${mark(q.explanationText, hl.original)}</div>${q.source ? `<p class="ref">${esc(q.source)}</p>` : ''}</div></section>` : '',
+      notes.length ? `<section class="xp xp-sum"><h4>핵심이론</h4>${notes.map(t => `<div class="in">${esc(t).replace(/\n/g, '<br>')}</div>`).join('')}</section>` : ''].filter(Boolean);
     const expl = show ? blocks.join('') : '';
     const segs = `<div class="row-b"><span class="caption brand-t">${esc(x.label)} · ${reading ? '회독 모드' : '문제풀이 모드'}</span></div>${Side.s?.kind === 'cram' && x.label === Side.s.label ? `<p class="cram-line">${Cram.line(Side.s, x.pos)}</p>` : ''}${this.bar(pct(x.pos + (x.done ? 1 : 0), x.total))}`;
     const last = x.pos === x.total - 1;

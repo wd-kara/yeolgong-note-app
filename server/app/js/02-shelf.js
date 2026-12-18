@@ -174,7 +174,7 @@ Shelf.init();
 /* 휴대폰 파일 → 문제 목록 (CSV · JSON · 엑셀). 열 이름은 한글·영문 둘 다 받아요. */
 const IMPORT_COLS = {
   subject: ['subject', '과목'], question: ['question', '문제', '지문'], option1: ['option1', '보기1', '①'], option2: ['option2', '보기2', '②'], option3: ['option3', '보기3', '③'], option4: ['option4', '보기4', '④'], option5: ['option5', '보기5', '⑤'],
-  answer: ['answer', '정답'], explanationText: ['explanationText', 'explanation', '해설', '상세해설'], summary: ['summary', '핵심정리'], year: ['year', '연도'], exam: ['exam', '회차'], number: ['number', '번호'],
+  answer: ['answer', '정답'], explanationText: ['explanationText', 'explanation', '해설', '상세해설'], summary: ['summary', '핵심이론', '핵심정리'], year: ['year', '연도'], exam: ['exam', '회차'], number: ['number', '번호'],
   topic: ['topic', '유형', '세부유형'], categoryLarge: ['categoryLarge', '대분류'], categoryMiddle: ['categoryMiddle', '중분류'], id: ['id', '문항ID'],
   explanation1: ['explanation1', '해설1'], explanation2: ['explanation2', '해설2'], explanation3: ['explanation3', '해설3'], explanation4: ['explanation4', '해설4'], explanation5: ['explanation5', '해설5']
 };
@@ -210,7 +210,7 @@ const Importer = {
   notes(rows) {
     if (!rows || rows.length < 2) return [];
     const h = rows[0].map(x => String(x).trim().toLowerCase()), f = names => h.findIndex(x => names.includes(x));
-    const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심정리', '내용', 'summary', '정리']), O = f(['순서', '번호', 'order', 'no']);
+    const L = f(['대분류', 'categorylarge']), M = f(['중분류', 'categorymiddle']), T = f(['유형', '세부유형', 'topic']), X = f(['핵심이론', '핵심정리', '내용', 'summary', '정리']), O = f(['순서', '번호', 'order', 'no']);
     if (T < 0 || X < 0) return [];
     // '순서' 열(선택): 숫자가 있으면 그 순서로, 비어 있으면 숫자 있는 줄 뒤에 적힌 순서대로
     const num = r => { const v = parseFloat(String(O < 0 ? '' : r[O] ?? '').replace(/[^\d.]/g, '')); return isNaN(v) ? Infinity : v; };
@@ -230,7 +230,7 @@ const Importer = {
   // 엑셀: 첫 탭 = 문제, '핵심정리' 탭이 있으면 같이 읽어요
   async xlsxBook(buf) {
     await this.lib();
-    const wb = XLSX.read(buf, { type: 'array' }), name = wb.SheetNames.find(n => String(n).trim() === '핵심정리');
+    const wb = XLSX.read(buf, { type: 'array' }), name = wb.SheetNames.find(n => ['핵심이론', '핵심정리'].includes(String(n).trim()));
     return { list: this.table(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })), notes: name ? XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }) : [] };
   },
   async lib() {
@@ -267,7 +267,7 @@ const Importer = {
   template() {
     // 핵심정리 = 이 문제에만 나오는 정리(선택). 유형 공통 정리는 엑셀 양식의 '핵심정리' 탭에(이론학습에는 유형마다 하나씩).
     // 상세해설 = 교재 원문 해설, 해설1~5 = 선지(보기)별 해설(함정 포인트도 여기에). 쓰지 않는 칸은 비워 두면 돼요.
-    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '핵심정리', '상세해설', '해설1', '해설2', '해설3', '해설4', '해설5', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
+    const head = ['과목', '문제', '보기1', '보기2', '보기3', '보기4', '보기5', '정답', '핵심이론', '상세해설', '해설1', '해설2', '해설3', '해설4', '해설5', '연도', '회차', '번호', '대분류', '중분류', '유형', 'id'];
     const ex = [['보험업법', '보험업법상 보험회사에 관한 설명으로 옳은 것은? (4지선다: 보기5·해설5는 비워 두기)', '첫 번째 보기', '두 번째 보기', '세 번째 보기', '네 번째 보기', '', '3', '이 문제에만 나오는 정리 (선택)', '교재에 실린 해설 원문을 그대로', '①이 틀린 이유', '②가 틀린 이유', '③이 맞는 이유', '④가 틀린 이유', '', '2024', '47', '1', '보험업', '보험회사', '자본금', 'A001'],
       ['보험업법', '5지선다 예시: 옳지 않은 것은?', '보기 1', '보기 2', '보기 3', '보기 4', '보기 5', '5', '', '', '보기1 해설', '보기2 해설', '보기3 해설', '보기4 해설', '보기5 해설', '2024', '47', '2', '보험업', '보험회사', '', 'A002'],
       ['보험업법', '주관식 예시: 보험업법상 보험회사의 최저 자본금은? (보기 칸을 모두 비우면 주관식, 정답이 여러 개면 | 로 구분)', '', '', '', '', '', '300억원|300억', '', '주관식은 상세해설 칸만 써도 돼요', '', '', '', '', '', '2024', '47', '3', '보험업', '보험회사', '', 'A003']];

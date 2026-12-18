@@ -30,7 +30,7 @@ const Weak = {
   pos(sc) { return Prog.state.weak[sc.key] || {}; },
   // 홈에서 열기: 지난번 본 유형의 다음 유형
   open(id) {
-    const sc = this.scope(id), l = this.list(sc); if (!l.length) { UI.toast('핵심정리가 있는 교재가 없어요'); return; }
+    const sc = this.scope(id), l = this.list(sc); if (!l.length) { UI.toast('핵심이론이 있는 교재가 없어요'); return; }
     const i = l.findIndex(g => g.key === this.pos(sc).key); if (UI.view !== 'weak') (UI.backOf || (UI.backOf = {})).weak = UI.view;
     this.show(sc, l[i < 0 ? 0 : (i + 1) % l.length].key);
   },
