@@ -21,6 +21,7 @@ function boot0(data) {
   Store.byId = new Map(Store.all.map(q => [q.id, q])); Store.idx = new Map(Store.all.map((q, i) => [q.id, i])); Store.history = data.history || {};
   CFG.subjects = [...new Set(Store.all.map(q => q.subject))];
   if (data.plan) Prog.adopt(data.plan);
+  Cards.repair();
   Store.ready = true;
   if (Rec.pending) Rec.send();
   UI.render();

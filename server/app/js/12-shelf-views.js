@@ -84,7 +84,7 @@ const SV = {
     return `${m.error ? `<div class="banner bad">${esc(m.error)}</div>` : ''}
       ${m.ok ? `<div class="card" style="margin-top:12px"><b class="${m.ok.length ? 'ok-t' : 'bad-t'}">문제 ${m.ok.length}개 인식 · 오류 ${m.errors.length}개</b>${m.errors.length ? `<p class="note">${m.errors.slice(0, 3).map(esc).join('<br>')}${m.errors.length > 3 ? '<br>…' : ''}</p>` : ''}${m.ok[0] ? `<p class="caption tert" style="margin-top:8px">미리보기 · 1번</p><p class="body-s">${esc(m.ok[0].question)}</p><p class="caption tert">보기 4개 · 정답 ${m.ok[0].acceptedAnswers.map(n => MARKS[n - 1]).join(',')}</p>` : ''}</div>
         ${m.ok.length ? `<p class="field-label">교재 이름</p><input class="input" data-imp="title" value="${esc(m.title || '')}">
-        <p class="field-label">시험</p><select class="input" data-imp="examId">${Shelf.data.exams.map(e => `<option value="${e.id}" ${e.id === (m.examId || Shelf.data.current) ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
+        <p class="field-label">시험</p><select class="input" data-imp="examId">${Shelf.data.exams.map(e => `<option value="${e.id}" ${e.id === (m.examId || AddFlow.examId()) ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
         <p class="field-label">과목 (파일에서 찾은 과목)</p><div class="chips">${[...new Set(m.ok.map(q => q.subject))].map(s => `<span class="chip on">${esc(s)} ${m.ok.filter(q => q.subject === s).length}</span>`).join('')}</div>` : ''}` : ''}`;
   },
   phoneImport() {
@@ -143,9 +143,21 @@ function saveFile(name, blobOrUrl) {
   try { const a = document.createElement('a'), url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); if (typeof blobOrUrl !== 'string') setTimeout(() => URL.revokeObjectURL(url), 5000); return true; } catch (e) { return false; }
 }
+// 교재 추가 화면들. 추가를 시작한 곳(UI.addFrom)을 기억해 두고, 학습카드를 만들던 중이었으면 끝난 뒤 그 카드로 돌아가요
+const ADD_VIEWS = ['storeView', 'driveView', 'phoneImport'];
+const AddFlow = {
+  card() { const f = UI.addFrom; return UI.card && (f === 'cardEdit' || (f === 'home' && Onboard.step === 1)) ? f : null; },
+  examId() { return this.card() ? UI.card.exam || Shelf.data.current : Shelf.data.current; },
+  // 새 교재를 만들던 카드의 시험에 연결하고 체크한 채 카드 화면으로. 카드 중이 아니었으면 false
+  done(id) {
+    const f = this.card(); UI.addFrom = null; if (!f) return false;
+    const d = UI.card; if (d.exam) Shelf.linkBook(id, d.exam, true); if (!d.books.includes(id)) d.books.push(id);
+    ADD_VIEWS.forEach(v => UI.backOf && delete UI.backOf[v]); UI.imp = null; UI.go(f); return true;
+  }
+};
 const examFields = () => ({ name: $('ex-name').value.trim(), examDate: $('ex-date').value, subjects: [...new Set($('ex-subs').value.split(/[,，、]/).map(s => s.trim()).filter(Boolean))] });
 Object.assign(ACT, {
-  go: v => { if (UI.view !== v) (UI.backOf || (UI.backOf = {}))[v] = UI.view; UI.sheet = null; if ((v === 'phoneImport' || v === 'driveView') && UI.view !== v) UI.imp = null; if (v === 'storeView' && Catalog.error) Catalog.error = ''; UI.go(v); },
+  go: v => { if (UI.view !== v) (UI.backOf || (UI.backOf = {}))[v] = UI.view; if (ADD_VIEWS.includes(v) && !ADD_VIEWS.includes(UI.view)) UI.addFrom = UI.view; UI.sheet = null; if ((v === 'phoneImport' || v === 'driveView') && UI.view !== v) UI.imp = null; if (v === 'storeView' && Catalog.error) Catalog.error = ''; UI.go(v); },
   'go-drive-list': () => { UI.imp = UI.imp ? { from: 'drive', url: UI.imp.url } : null; UI.render(); },
   'sheet-read': async () => {
     const url = $('sheet-url')?.value.trim() || '';
@@ -196,7 +208,7 @@ Object.assign(ACT, {
     const c = (Catalog.list || []).find(x => x.id === v); if (!c || UI.storeBusy) return;
     const upd = !!Shelf.book(c.builtin ? BUILTIN_BOOK : c.id);
     UI.storeBusy = v; UI.render();
-    try { const r = await Catalog.get(c, Shelf.data.current); UI.storeBusy = null; Shelf.commit(`'${c.title}' ${upd ? '최신 버전으로 업데이트했어요' : '교재를 받아 책장에 넣었어요'} (문제 ${r.count}개)`); }
+    try { const r = await Catalog.get(c, AddFlow.examId()); UI.storeBusy = null; AddFlow.done(c.builtin ? BUILTIN_BOOK : c.id); Shelf.commit(`'${c.title}' ${upd ? '최신 버전으로 업데이트했어요' : '교재를 받아 책장에 넣었어요'} (문제 ${r.count}개)`); }
     catch (e) { UI.storeBusy = null; UI.toast(e.message || String(e)); UI.render(); }
   },
   'imp-template': () => { UI.sheet = { type: 'template', csv: Importer.template() }; },
@@ -209,7 +221,7 @@ Object.assign(ACT, {
     const m = UI.imp; if (!m?.ok?.length || m.saving) return;
     m.title = document.querySelector('[data-imp=title]')?.value.trim() || m.title; m.examId = document.querySelector('[data-imp=examId]')?.value || Shelf.data.current;
     m.saving = true; m.error = ''; UI.render();
-    try { await Shelf.addImported(m.title || '새 교재', m.from === 'drive' ? 'drive' : 'phone', m.ok, m.examId); Shelf.data.current = m.examId; UI.imp = null; UI.go('shelf'); Shelf.commit(`'${m.title}' 교재를 책장에 추가했어요 (문제 ${m.ok.length}개)`); }
+    try { const id = await Shelf.addImported(m.title || '새 교재', m.from === 'drive' ? 'drive' : 'phone', m.ok, m.examId); Shelf.data.current = m.examId; if (!AddFlow.done(id)) { UI.imp = null; UI.go('shelf'); } Shelf.commit(`'${m.title}' 교재를 책장에 추가했어요 (문제 ${m.ok.length}개)`); }
     catch (e) { m.saving = false; m.error = e.message; UI.render(); }
   }
 });

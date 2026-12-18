@@ -7,13 +7,21 @@
      cram: { 카드id: 벼락치기 진행 }, weak: { 범위키: 5분 취약유형 위치 }, att: { 문제id: [[시각, 맞음1/틀림0], …] }
    }
    이 기기(localStorage)에 바로 저장하고, 서버(또는 내 드라이브)의 '학습 위치' 칸에도 올려서 다른 기기와 이어져요. */
-const PROG_KEY = 'yeolgong-v5';
+const PROG_KEY = 'yeolgong-v5', RESET_KEY = 'yeolgong-reset-at';  // 전체 초기화한 때 (초기화 뒤에도 남겨요)
 const Prog = {
   state: null, saving: false, queued: null, error: false, ok: true,
   blank: () => ({ v: 5, cards: [], sort: 'recent', sessions: {}, active: null, last: null, list: [], cram: {}, weak: {}, att: {}, savedAt: 0 }),
   init() { this.state = Object.assign(this.blank(), load(PROG_KEY, {})); },
   // 서버에 저장된 것이 더 최신이면 그걸로 (다른 기기에서 공부한 경우)
-  adopt(plan) { const v = plan && plan.v5; if (v && (Number(v.savedAt) || 0) > (Number(this.state.savedAt) || 0)) { this.state = Object.assign(this.blank(), v); store(PROG_KEY, this.state); } },
+  adopt(plan) {
+    const v = plan && plan.v5, at = Number(v && v.savedAt) || 0, reset = Number(load(RESET_KEY, 0)) || 0;
+    if (!v) return;
+    if (reset) store(RESET_KEY, 0);  // 초기화 표시는 서버 학습 위치를 한 번 확인하면 끝 (다른 계정 기록을 건드리지 않게)
+    // 전체 초기화 전에 저장된 학습 위치는 받지 않고, 서버(드라이브)도 빈 상태로 덮어써요
+    if (reset && at <= reset) { this.save(); return; }
+    if (at <= (Number(this.state.savedAt) || 0)) return;
+    this.state = Object.assign(this.blank(), v); store(PROG_KEY, this.state);
+  },
   save() {
     if (!this.state) return;
     this.state.savedAt = Math.max(Date.now(), (this.state.savedAt || 0) + 1);

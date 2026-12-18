@@ -131,8 +131,10 @@ const ACT = {
   // 전체 초기화(관리자): 서버(또는 내 드라이브) 기록에 '전체 초기화' 줄을 남기고, 이 기기의 열공노트 데이터를 지운 뒤 처음 화면으로
   'reset-everything': () => UI.confirm('모든 기록을 지울까요?', '푼 기록·오답·회독·학습카드·시험·책장 교재를 모두 지우고 처음 설치한 상태로 돌아가요. 서버 연결 주소와 구글 로그인만 남아요. 되돌릴 수 없어요.', '모두 지우기', () => {
     const wipe = async () => {
+      Prog.state = Prog.blank(); Prog.save(); clearTimeout(Prog.timer); Prog.saving = false; Prog.flush();  // 서버(드라이브)의 학습카드도 비워요
       try { if (window.YG_APP) await Promise.race([window.YG_APP.flush(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue'];
+      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', RESET_KEY];
+      store(RESET_KEY, Date.now());  // 서버에 남은 예전 학습카드가 다시 들어오지 않게
       try { Object.keys(localStorage).filter(k => !keep.includes(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
       try { for (const k of await caches.keys()) if (!/^yg-data/.test(k)) await caches.delete(k); } catch (e) {}
       location.reload();

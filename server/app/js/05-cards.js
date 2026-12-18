@@ -48,7 +48,19 @@ const Cards = {
   touch(id) { const c = this.get(id); if (c) c.at = Date.now(); Prog.state.last = id; },
   last() { const c = this.get(Prog.state.last); return c || [...this.list].sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null; },
   // 저장 (새 카드면 id·생성 시각을 붙여요)
+  // 카드의 시험이 이 기기에 없으면(초기화 뒤·다른 기기) 카드에 적어 둔 시험 이름으로 다시 만들어요
+  repair() {
+    let fixed = 0;
+    for (const c of this.list) {
+      if (!c.exam || Shelf.exam(c.exam)) continue;
+      const name = c.examName || '내 교재', same = Shelf.data.exams.find(e => e.name === name);
+      if (same) c.exam = same.id; else Shelf.data.exams.push({ id: c.exam, name, examDate: '', subjects: [] });
+      fixed++;
+    }
+    if (fixed) { if (!Shelf.exam(Shelf.data.current)) Shelf.data.current = Shelf.data.exams[0].id; Shelf.save(); }
+  },
   save(d) {
+    d = { ...d, examName: Shelf.exam(d.exam)?.name || d.examName || '' };
     const old = d.id && this.get(d.id);
     if (old) {
       const scope = ['exam', 'books', 'subjects', 'order', 'wrongOnly', 'study'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
