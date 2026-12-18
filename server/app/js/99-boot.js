@@ -26,6 +26,7 @@ function boot0(data) {
   if (Rec.pending) Rec.send();
   UI.render();
   Shelf.flash();
+  setTimeout(() => Help.flush(), 3000);   // 못 보낸 오류신고 다시 보내기 + 신고 보상 받기
 }
 function fail(e) { Store.error = String(e?.message || e || '알 수 없는 오류'); UI.render(); }
 window.addEventListener('error', e => { if (!Store.ready && !Store.error) { Store.error = '스크립트 오류: ' + (e.message || e.error); UI.render(); } });

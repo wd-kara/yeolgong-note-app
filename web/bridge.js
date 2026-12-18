@@ -288,7 +288,9 @@ const LOCAL = {
   saveGoalSync: req => backend().saveGoal(req),
   getCatalogV4: () => publicCall('getCatalogV4', []),
   getBookV4: id => publicCall('getBookV4', [id]),
-  importSheetV4: url => backend().importSheet(url)
+  importSheetV4: url => backend().importSheet(url),
+  reportErrorV4: r => publicCall('reportErrorV4', [r]),
+  claimReportRewardsV4: (d, a) => publicCall('claimReportRewardsV4', [d, a])
 };
 
 /* ── 8. 상태 표시 · 로그인/서버 연결 창 ── */

@@ -1,4 +1,4 @@
-// 열공노트 문제은행 | Release V4.14.8 (하단 교재 탭·교재 찾기 · 친구 초대 텍스트 복사 · 핵심이론 오류신고 · 교재 업데이트 버튼 수정 · 서버 코드는 V4.14.4와 같음 · 벼락치기 다음 회독하기 · 교재 폴더에 엑셀 파일 그대로 · 전체 초기화·카드 추가 중 교재 추가 수정 · 학습카드 개편 · 핵심정리 탭 · 테마 색상 · 교재 눌러 학습카드 만들기 · 목표 회독)
+// 열공노트 문제은행 | Release V4.14.9 (오류신고를 DB 시트 '오류신고' 탭으로 · 하단 교재 탭·교재 찾기 · 친구 초대 텍스트 복사 · 핵심이론 오류신고 · 교재 업데이트 버튼 수정 · 벼락치기 다음 회독하기 · 교재 폴더에 엑셀 파일 그대로 · 전체 초기화·카드 추가 중 교재 추가 수정 · 학습카드 개편 · 핵심정리 탭 · 테마 색상 · 교재 눌러 학습카드 만들기 · 목표 회독)
 // V4.7.0: 드라이브 폴더에 교재 시트(+표지 이미지)를 넣으면 앱 '열공노트 교재 받기'에 자동으로 나와요. 설명은 아래 'V4.7.0 교재 폴더' 참고.
 //         처음 한 번 편집기에서 setupBooksFolder 실행(폴더 만들기 + 드라이브 권한 승인) 후 새 버전으로 배포하세요.
 // V4.6.0: Questions 시트에 option5·explanation5 열을 추가하면 5지선다를 쓸 수 있어요(열이 없어도 기존 4지선다는 그대로).
@@ -1162,6 +1162,60 @@ function importSheetV4(url) {
   return JSON.stringify({ title: file.getName() + (many ? ' · ' + sh.getName() : ''), rows: tabRows_(sh), notes: notesRows_(file) });
 }
 
+/* V4.14.9 오류신고: 앱의 문제·핵심이론 오류신고를 DB 시트 '오류신고' 탭에 모아요.
+   교재 → 최신순으로 정렬돼서 교재별로 보기 쉬워요. 처리상태·보상일수·처리메모 칸은 관리자가 적어요.
+   신고자는 로그인 계정(이메일)만 저장하고, 로그인 안 한 사용자는 기기ID(앱이 만든 임의 값)만 남아요. */
+const REPORT_TAB_ = '오류신고';
+const REPORT_HEAD_ = ['접수일시', '교재', '대상', '문제ID·유형', '문제·핵심이론 앞부분', '오류 종류', '신고 내용', '신고자 계정', '기기ID', '앱 버전', '처리상태', '보상일수', '처리메모', '신고ID', '보상 지급'];
+const REPORT_COL_ = n => REPORT_HEAD_.indexOf(n) + 1;
+// 관리자 칸: 처리상태(접수/유효/무효/수정 완료) · 보상일수(1~7) 고르기 목록. '유효' + 보상일수를 고르면 신고자 앱이 다음에 열릴 때 쿠폰함에 이용권이 들어가요
+function reportSheet_() {
+  const ss = database_(); let sh = ss.getSheetByName(REPORT_TAB_);
+  if (!sh) { sh = ss.insertSheet(REPORT_TAB_); sh.appendRow(REPORT_HEAD_); sh.setFrozenRows(1); sh.getRange(1, 1, 1, REPORT_HEAD_.length).setFontWeight('bold').setBackground('#E8F5EE'); }
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  if (head.length < REPORT_HEAD_.length) sh.getRange(1, 1, 1, REPORT_HEAD_.length).setValues([REPORT_HEAD_]);
+  const rows = Math.max(sh.getMaxRows() - 1, 1);
+  sh.getRange(2, REPORT_COL_('처리상태'), rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['접수', '유효', '무효', '수정 완료'], true).build());
+  sh.getRange(2, REPORT_COL_('보상일수'), rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1', '2', '3', '4', '5', '6', '7'], true).build());
+  return sh;
+}
+// 신고자 앱이 부름: 내 기기ID(또는 계정)의 '유효' 신고 중 보상일수가 있고 아직 안 준 것 → 지급 표시하고 돌려줌
+function claimReportRewardsV4(device, account) {
+  device = String(device || '').slice(0, 40); account = String(account || '').slice(0, 100);
+  if (!device && !account) return JSON.stringify({ rewards: [] });
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = database_().getSheetByName(REPORT_TAB_); if (!sh || sh.getLastRow() < 2) return JSON.stringify({ rewards: [] });
+    const v = sh.getRange(2, 1, sh.getLastRow() - 1, REPORT_HEAD_.length).getValues(), c = n => REPORT_COL_(n) - 1, out = [];
+    v.forEach((r, i) => {
+      const days = Math.min(7, Math.max(0, Math.floor(Number(r[c('보상일수')]) || 0)));
+      const mine = (device && String(r[c('기기ID')]).replace(/^'/, '') === device) || (account && String(r[c('신고자 계정')]).replace(/^'/, '') === account);
+      if (!mine || String(r[c('처리상태')]).trim() !== '유효' || !days || String(r[c('보상 지급')]).trim()) return;
+      sh.getRange(i + 2, REPORT_COL_('보상 지급')).setValue(new Date());
+      out.push({ id: String(r[c('신고ID')]), days, book: String(r[c('교재')]), kind: String(r[c('오류 종류')]) });
+    });
+    return JSON.stringify({ rewards: out });
+  } finally { lock.releaseLock(); }
+}
+function reportErrorV4(r) {
+  r = r || {};
+  const s = (v, n) => { const t = String(v == null ? '' : v).slice(0, n); return /^[=+\-@]/.test(t) ? "'" + t : t; };  // 수식으로 읽히지 않게
+  const text = String(r.text || '').trim(); if (!text) throw Error('신고 내용을 적어 주세요.');
+  const dev = String(r.device || '').slice(0, 40), cache = CacheService.getScriptCache(), ck = 'rep_' + (dev || 'anon'), n = Number(cache.get(ck) || 0);
+  if (n >= 30) throw Error('신고가 너무 많아요. 한 시간 뒤에 다시 보내 주세요.');
+  cache.put(ck, String(n + 1), 3600);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = reportSheet_();
+    const id = String(r.id || '').slice(0, 40) || 'R' + Date.now();
+    const ids = sh.getLastRow() > 1 ? sh.getRange(2, REPORT_COL_('신고ID'), sh.getLastRow() - 1, 1).getValues().map(x => String(x[0])) : [];
+    if (ids.includes(id)) return JSON.stringify({ ok: true, id, dup: true });   // 다시 보내기로 같은 신고가 두 번 쌓이지 않게
+    sh.appendRow([new Date(), s(r.book, 100) || '(교재 모름)', r.target === 'note' ? '핵심이론' : '문제', s(r.ref, 200), s(r.snippet, 200), s(r.kind, 30), s(text, 2000), s(r.account, 100) || '(로그인 안 함)', s(dev, 40), s(r.app, 20), '접수', '', '', id, '']);
+    const last = sh.getLastRow(); if (last > 2) sh.getRange(2, 1, last - 1, REPORT_HEAD_.length).sort([{ column: 2, ascending: true }, { column: 1, ascending: false }]);
+    return JSON.stringify({ ok: true, id });
+  } finally { lock.releaseLock(); }
+}
+
 const APP_API_ = {
   // 문제 버전(qver)이 같으면 문제 목록은 빼고 보냅니다(데이터 절약).
   getStudyDataApp(legacyIds, qver) {
@@ -1183,10 +1237,12 @@ const APP_API_ = {
   saveGoalSync(req) { return saveGoalSync(req); },
   getCatalogV4() { return getCatalogV4(); },
   getBookV4(id) { return getBookV4(id); },
-  importSheetV4(url) { return importSheetV4(url); }
+  importSheetV4(url) { return importSheetV4(url); },
+  reportErrorV4(r) { return reportErrorV4(r); },
+  claimReportRewardsV4(device, account) { return claimReportRewardsV4(device, account); }
 };
 function questionsVersion_(q) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(q), Utilities.Charset.UTF_8)).replace(/=+$/, ''); }
-const APP_PUBLIC_ = ['getQuestionsPublic', 'getCatalogV4', 'getBookV4'];   // 관리자 키 없이 누구나 부를 수 있는 읽기 전용 함수
+const APP_PUBLIC_ = ['getQuestionsPublic', 'getCatalogV4', 'getBookV4', 'reportErrorV4', 'claimReportRewardsV4'];   // 관리자 키 없이 누구나 부를 수 있는 읽기 전용 함수
 function appJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doPost(e) {
   try {
