@@ -8,6 +8,8 @@ window.YG_CONFIG = {
   execUrl: '',
   // 공개 문제 서버(관리자 Apps Script 웹앱 …/exec). 앱(APK)은 여기서 문제·열공노트 교재를 읽기만 하고,
   // 기록은 각 사용자 구글 드라이브에 저장합니다. (Code.gs V4.5.0 이상: 쓰기는 관리자 키 필요)
+  // 앱 다운로드 주소(플레이스토어 등). 넣으면 친구 초대 문구에 '앱 받기' 링크가 붙어요.
+  appUrl: '',
   publicUrl: 'https://script.google.com/macros/s/AKfycbymBJAsR6DclwqK8XhiQ_a8Rx2OXf4pDX466uWY_xqh-l3sAsYo5fGaQGnQ384NGX-B/exec',
   bundle: 'data/questions.json',  // 앱에 함께 넣는 문제 파일(선택)
   timeoutMs: 45000,               // 서버 응답 대기 시간(ms)

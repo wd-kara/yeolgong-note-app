@@ -7,6 +7,8 @@ Object.assign(ICON, {
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
   gift: '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   ad: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 15l2-6 2 6M7.7 13h2.6M14 9v6h1.5a2.5 2.5 0 0 0 0-6z"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
 });
 
@@ -81,7 +83,14 @@ const Account = {
     return `<div class="pass-box"><div class="pass-head"><b><em>${left}일</em> 남았어요</b><span class="caption tert">${left ? end + '까지' : '무료(광고) 이용 중'}</span></div>
       ${V.bar(tot ? left * 100 / tot : 0)}<p class="caption tert" style="margin:6px 0 10px">쿠폰을 쓰면 남은 기간 뒤에 날짜가 이어 붙어요</p>
       <div class="pass-acts">${this.acts(n)}</div></div>
-      <div class="row invite">${ic('gift', 'brand')}<span class="grow"><b>친구 초대 ${esc(Pass.d.code)}</b><span class="caption tert">친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span><button class="btn share" data-act="invite-share">공유</button></div>`;
+      ${this.invite()}`;
+  },
+  /* 친구 초대 칸: 코드 + [공유](카톡 등 공유 시트, 주) + [텍스트 복사](문자로 보낼 사람용) */
+  invite: (card = '') => `<div class="${card}invite-box"><div class="inv-head">${ic('gift', 'brand')}<span class="inv-t"><b>친구 초대 코드 ${esc(Pass.d.code)}</b><span class="caption tert">새로 가입한 친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span></div>
+    <div class="invite-acts"><button class="btn share" data-act="invite-share">${ic('share')}카톡 공유</button><button class="btn copy" data-act="invite-copy">${ic('copy')}텍스트 복사</button></div></div>`,
+  inviteText() {
+    const url = (window.YG_CONFIG || {}).appUrl || (LIVE ? '' : '(앱 다운로드 주소 자리 · 출시 후 채워요)');
+    return `열공노트에서 같이 공부해요!\n${url ? `앱 받기: ${url}\n` : ''}가입하고 7일 안에 초대 코드 ${Pass.d.code} 를 넣으면 플러스 7일을 받아요.`;
   },
   acts: (n = 0) => `<button data-act="go" data-v="passView">${ic('clock')}<span>이용 기간</span></button><button data-act="go" data-v="couponView">${ic('ticket')}<span>쿠폰함${n ? ` <i class="cnt">${n}</i>` : ''}</span></button><button data-act="go" data-v="priceView">${ic('card')}<span>요금제</span></button>`,
   adRow: () => `<div class="card ad-event calm-hide"><span class="ico-box ad">${ic('ad')}</span><span class="grow"><span class="ev-tag">제휴 이벤트</span><b>광고 보고 1일 받기</b><span class="caption tert">30초 광고 · 하루 1번 · 오늘 0/1</span></span><button class="btn get" data-act="ad-reward">받기</button></div>`,
@@ -116,7 +125,7 @@ V.couponView = function () {
     ${Account.adRow()}
     <div class="sec-head"><h3>내 쿠폰 <em>${ok.length}</em></h3><span class="caption tert">사용 가능한 쿠폰 먼저</span></div>
     ${all.length ? [...ok, ...rest.reverse()].map(tk).join('') : '<div class="card state"><b>쿠폰이 없어요</b></div>'}
-    <div class="card row invite"><span class="grow"><b>내 초대 코드 ${esc(Pass.d.code)}</b><span class="caption tert">새로 가입한 친구 +${Pass.INVITE_DAYS}일 · 내 보상 ${Pass.d.rewards}/${Pass.INVITE_MAX}명</span></span><button class="btn share" data-act="invite-share">공유</button></div>` };
+    ${Account.invite('card ')}` };
 };
 
 // 요금제: 가격은 제안안(미확정). 결제는 아직 연결 전
@@ -193,9 +202,14 @@ Object.assign(ACT, {
   'coupon-use-ok': () => { const s = UI.sheet; Pass.use(s.id); UI.sheet = null; UI.toast(`플러스 ${Pass.d.coupons.find(c => c.id === s.id)?.days}일이 더해졌어요 · ${s.to}까지`); },
   'coupon-reg': () => { const err = Pass.register($('cp-code')?.value); UI.toast(err || '쿠폰을 등록했어요'); },
   'invite-share': async () => {
-    const text = `열공노트에서 같이 공부해요! 가입하고 7일 안에 초대 코드 ${Pass.d.code} 를 넣으면 플러스 7일을 받아요.`;
+    const text = Account.inviteText();
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
-    try { await navigator.clipboard.writeText(text); UI.toast('초대 문구를 복사했어요'); } catch (e) { UI.toast('초대 코드 ' + Pass.d.code); }
+    ACT['invite-copy']();
+  },
+  'invite-copy': async () => {
+    const text = Account.inviteText();
+    try { await navigator.clipboard.writeText(text); UI.toast('초대 문구를 복사했어요. 문자에 붙여 넣어 보내세요'); }
+    catch (e) { UI.toast('초대 코드 ' + Pass.d.code); }
   },
   'ad-reward': () => UI.toast('광고는 제휴사가 생기면 열려요. 지금은 자리만 있어요'),
   'price-pick': v => { UI.price = +v; },

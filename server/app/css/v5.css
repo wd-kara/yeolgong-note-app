@@ -135,3 +135,15 @@
 /* 핵심이론 강조 (**글**) */
 .xp-sum .key, .th-note .key { color: var(--color-brand-default); font-weight: 700; }
 .xp-sum .sub, .th-note .sub { color: var(--color-text-primary); font-weight: 800; }
+
+/* 친구 초대 칸 (V4.14.5): 코드 줄 + [카톡 공유][텍스트 복사] 두 버튼, 넉넉한 간격 */
+.invite-box{margin-top:14px;padding:16px 0 4px;border-top:1px solid var(--color-border-default)}
+.card.invite-box{margin-top:12px;padding:18px 16px;border-top:0}
+.inv-head{display:flex;align-items:center;gap:12px;text-align:left}
+.inv-head>.ic{flex:none;width:22px;height:22px}
+.inv-t{display:flex;flex-direction:column;min-width:0;flex:1}.inv-t>.caption{margin-top:4px}
+.invite-acts{display:flex;gap:8px;margin-top:14px}
+.invite-acts .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px;border-radius:12px;font-weight:700}
+.invite-acts .btn .ic{width:18px;height:18px}
+.invite-acts .btn.share{background:var(--color-brand-default);color:#fff;border:0;border-radius:12px;padding:11px 10px}
+.invite-acts .btn.copy{background:var(--color-brand-subtle);color:var(--color-brand-default);border:0}
