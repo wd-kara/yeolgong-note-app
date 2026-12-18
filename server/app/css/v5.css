@@ -147,3 +147,7 @@
 .invite-acts .btn .ic{width:18px;height:18px}
 .invite-acts .btn.share{background:var(--color-brand-default);color:#fff;border:0;border-radius:12px;padding:11px 10px}
 .invite-acts .btn.copy{background:var(--color-brand-subtle);color:var(--color-brand-default);border:0}
+/* 교재 탭 · 교재 찾기 (V4.14.6) */
+.find-search{position:relative;margin-bottom:10px}.find-search>.ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;pointer-events:none}
+.find-search .input{padding-left:38px;width:100%}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

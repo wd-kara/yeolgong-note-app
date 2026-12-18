@@ -11,8 +11,7 @@ V.desk = function () {
       ${Account.box()}
       ${app ? `<button class="row" data-act="account"><span>${app.mode() === 'cloud' ? '로그아웃' : '구글 로그인'}</span>${ic('chev', 'tert')}</button>` : ''}</div></section>
     <section class="section"><h3>학습 관리</h3><div class="group">
-      <button class="row" data-act="go" data-v="examManage"><span>시험 관리</span><span class="muted body-s">시험 ${Shelf.data.exams.length}개 · D-day ${ic('chev', 'tert')}</span></button>
-      <button class="row" data-act="go" data-v="shelf"><span>교재 관리 (책장)</span><span class="muted body-s">교재 ${books.length}권 ${ic('chev', 'tert')}</span></button></div></section>
+      <button class="row" data-act="go" data-v="examManage"><span>시험 관리</span><span class="muted body-s">시험 ${Shelf.data.exams.length}개 · D-day ${ic('chev', 'tert')}</span></button></div></section>
     <section class="section"><h3>화면</h3><div class="group">
       <div class="row"><span>테마</span>${seg('theme', pf.theme, [['system', '자동'], ['light', '라이트'], ['dark', '다크']])}</div>
       <div class="row"><span>테마 색상</span><span class="accents">${ACCENTS.map(([k, l]) => `<button class="acc ${(pf.accent || 'green') === k ? 'on' : ''}" data-act="accent" data-v="${k}" data-accent-dot="${k}" aria-label="${l}" title="${l}"></button>`).join('')}</span></div>
@@ -83,5 +82,6 @@ const Onboard = {
 };
 document.addEventListener('input', e => {
   if (e.target.id === 'ob-q') { const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); }
+  if (e.target.id === 'find-q') { UI.findQ = e.target.value; const pos = e.target.selectionStart; UI.render(); const i = $('find-q'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }
   if (e.target.id === 'cf-exam-q') { const o = UI.examQ; o.q = e.target.value; const l = $('cf-exam-list'); if (l) l.innerHTML = ObExam.rows({ ...o, name: Shelf.exam(CardForm.draft().exam)?.name }, 'cf-exam-name'); }
 });

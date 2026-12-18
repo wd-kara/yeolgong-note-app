@@ -11,9 +11,11 @@ const ICON = {
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="${n === 'star' && cls.includes('fill') ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 ICON.study = ICON.question;
-const TABS = [['home', '홈'], ['study', '학습카드'], ['desk', '내 책상']];
+const TABS = [['home', '홈'], ['study', '학습카드'], ['shelf', '교재'], ['desk', '내 책상']];
+ICON.search = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>';
+ICON.shelf = '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.8-1 2.2 15.5-3.8 1z"/>';
 // 화면 → 하단 탭 (여기 없는 화면은 홈)
-const TAB_OF = { home: 'home', weak: 'home', study: 'study', cardEdit: 'study', solve: 'study', wrong: 'study', stats: 'study', desk: 'desk', examManage: 'desk', shelf: 'desk', storeView: 'desk', driveView: 'desk', phoneImport: 'desk', passView: 'desk', couponView: 'desk', priceView: 'desk', helpView: 'desk' };
+const TAB_OF = { home: 'home', weak: 'home', study: 'study', cardEdit: 'study', solve: 'study', wrong: 'study', stats: 'study', desk: 'desk', examManage: 'desk', shelf: 'shelf', storeView: 'shelf', driveView: 'shelf', phoneImport: 'shelf', passView: 'desk', couponView: 'desk', priceView: 'desk', helpView: 'desk' };
 
 const UI = {
   view: 'home', p: {}, sheet: null, pick: null, override: null, toastMsg: null, toastAct: null, toastTimer: null, edit: false, wtab: 'wrong', wsub: ALL, retryChange: false,
