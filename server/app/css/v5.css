@@ -134,3 +134,4 @@
 .cram-line { margin: 2px 0 6px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary, #555); }
 /* 핵심이론 강조 (**글**) */
 .xp-sum .key, .th-note .key { color: var(--color-brand-default); font-weight: 700; }
+.xp-sum .sub, .th-note .sub { color: var(--color-text-primary); font-weight: 800; }

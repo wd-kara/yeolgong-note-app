@@ -7,7 +7,8 @@
 // 핵심정리가 있는 문제: 유형 공통(핵심정리 탭) 또는 문제별(핵심정리 칸)
 const hasNote = q => !!(q.typeNote || q.summary);
 // 핵심이론 글: 교재에 **이렇게** 감싼 말은 테마 강조색으로 (헷갈리기 쉬운 포인트·숫자 등, 12/18 사용자)
-const noteHtml = t => esc(t).replace(/\*\*([^*\n]+?)\*\*/g, '<b class="key">$1</b>').replace(/\n/g, '<br>');
+//   줄 맨 앞의 **제목**은 소제목(검은 굵은 글씨), 그 밖의 **강조**는 강조색
+const noteHtml = t => esc(t).split('\n').map(l => l.replace(/^(\s*)\*\*([^*]+?)\*\*/, '$1<b class="sub">$2</b>').replace(/\*\*([^*]+?)\*\*/g, '<b class="key">$1</b>')).join('<br>');
 const Weak = {
   scope(id) {
     const c = Cards.get(id) || Cards.last();
