@@ -65,7 +65,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           if [ -z "$TOKEN" ]; then echo "PAGES_TOKEN이 없어 건너뜀"; exit 0; fi
           VER=$(node -p "require('./package.json').version")
-          rm -rf /tmp/site && cp -r web /tmp/site && touch /tmp/site/.nojekyll
+          rm -rf /tmp/site && cp -r web /tmp/site && cp site/*.html /tmp/site/ && touch /tmp/site/.nojekyll
           cd /tmp/site
           git init -q -b gh-pages
           git config user.name "yeolgong-bot"; git config user.email "yeolgong-bot@users.noreply.github.com"
