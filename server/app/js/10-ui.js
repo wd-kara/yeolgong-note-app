@@ -16,7 +16,7 @@ ICON.refresh = '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>';
 ICON.search = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>';
 ICON.shelf = '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.8-1 2.2 15.5-3.8 1z"/>';
 // 화면 → 하단 탭 (여기 없는 화면은 홈)
-const TAB_OF = { home: 'home', weak: 'home', study: 'study', cardEdit: 'study', solve: 'study', wrong: 'study', stats: 'study', desk: 'desk', examManage: 'desk', shelf: 'shelf', storeView: 'shelf', driveView: 'shelf', phoneImport: 'shelf', passView: 'desk', couponView: 'desk', priceView: 'desk', helpView: 'desk' };
+const TAB_OF = { home: 'home', weak: 'home', study: 'study', cardEdit: 'study', solve: 'study', wrong: 'study', stats: 'study', desk: 'desk', examManage: 'desk', shelf: 'shelf', storeView: 'shelf', bookInfo: 'shelf', driveView: 'shelf', phoneImport: 'shelf', passView: 'desk', couponView: 'desk', priceView: 'desk', helpView: 'desk' };
 
 const UI = {
   view: 'home', p: {}, sheet: null, pick: null, override: null, toastMsg: null, toastAct: null, toastTimer: null, edit: false, wtab: 'wrong', wsub: ALL, retryChange: false,

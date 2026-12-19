@@ -55,7 +55,7 @@ const CardForm = {
       ${step(2, '교재', `<button class="pick-row ${chosen.length ? 'on' : ''}" data-act="sheet-open" data-v="cardBooks" ${e ? '' : 'disabled'}><span class="grow"><b>${chosen.length ? chosen.map(b => esc(b.title)).join(', ') : e ? '교재 고르기' : '시험을 먼저 골라 주세요'}</b>
         <span class="caption tert">${chosen.length ? `${chosen.length}권 · 문제 ${base.length.toLocaleString()}` : e ? `고르지 않으면 이 시험 교재 전체 (${bs.length}권)` : ''}</span></span>${ic('chev', 'tert')}</button>`)}
       ${subs.length > 1 ? step(3, '과목', `<div class="chips">${subs.map(s => `<button class="chip ${(d.subjects || []).includes(s) ? 'on' : ''}" data-act="cf-sub" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div><p class="note">고르지 않으면 전체 과목이에요.</p>`, true) : ''}
-      ${e ? step(0, '세부 범위', `<button class="pick-row ${rangeCount(d.range) ? 'on' : ''}" data-act="sheet-open" data-v="cardRange"><span class="grow"><b>${rangeCount(d.range) ? esc(rangeText(d.range)) : '전체 범위'}</b><span class="caption tert">${rangeCount(d.range) ? `문제 ${base.length.toLocaleString()}` : '연도 · 대분류 · 중분류 · 유형으로 원하는 파트만 담기'}</span></span>${ic('chev', 'tert')}</button>`, true) : ''}
+      ${e ? step(0, '세부 범위', `<button class="pick-row ${rangeCount(d.range) ? 'on' : ''}" data-act="sheet-open" data-v="cardRange"><span class="grow"><b>${rangeCount(d.range) ? esc(rangeText(d.range)) : '전체 범위'}</b><span class="caption tert">${rangeCount(d.range) ? `문제 ${base.length.toLocaleString()}` : '연도 · 분류(대·중·소) · 유형으로 원하는 파트만 담기'}</span></span>${ic('chev', 'tert')}</button>`, true) : ''}
       ${step(0, '학습 방식', `<div class="seg">${Object.entries(STUDY).map(([k, l]) => `<button data-act="cf-study" data-v="${k}" class="${d.study === k ? 'on' : ''}">${l}</button>`).join('')}</div><p class="note">회독은 정답·해설을 보며 읽고, 문제풀이는 직접 풀어 채점해요.</p>`)}
       ${step(0, '출제 순서', `<div class="chips">${Object.entries(ORDERS).map(([k, l]) => `<button class="chip ${d.order === k ? 'on' : ''}" data-act="cf-order" data-v="${k}">${l}</button>`).join('')}</div>
         <label class="row toggle" style="margin-top:10px"><span><b>오답 복습</b><span class="caption tert">고른 교재에서 틀린 문제만${e ? ` · ${wrongN}문제` : ''}</span></span><input type="checkbox" data-act-change="cf-wrong" ${d.wrongOnly ? 'checked' : ''}></label>`)}
@@ -102,7 +102,7 @@ Object.assign(SHEETS, {
     const d = CardForm.draft(), e = Shelf.exam(d.exam); if (!e) return '';
     if (!Catalog.error) Catalog.ensure();
     const mine = Shelf.booksOf(e.id), others = Shelf.data.books.filter(b => !b.examIds.includes(e.id)), rec = ObExam.books(e.name).filter(b => !Shelf.book(b.builtin ? BUILTIN_BOOK : b.id));
-    const row = b => `<button class="pick-row ${d.books.includes(b.id) ? 'on' : ''}" data-act="cf-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b.source)}</button>`;
+    const row = b => `<button class="pick-row ${d.books.includes(b.id) ? 'on' : ''}" data-act="cf-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b)}</button>`;
     return `<div class="sheet-head"><h2>교재 고르기</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
       <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">여러 권을 골라 한 카드로 묶을 수 있어요.</p>
       ${mine.length ? `<p class="field-label">${esc(e.name)} 교재</p>${mine.map(row).join('')}` : ''}
@@ -116,8 +116,13 @@ Object.assign(SHEETS, {
   cardRange() {
     const d = CardForm.draft(); if (!Shelf.exam(d.exam)) return '';
     const r = d.range || (d.range = {}), pool = Cards.base({ ...CardForm.preview(d), range: {} }), open = UI.rangeOpen || (UI.rangeOpen = {});
+    // 이 교재에 값이 있는 단계만 (교재마다 분류 깊이가 달라요). 위 단계 = 바로 앞의 '있는' 분류 단계
+    const has = new Set(RANGE.filter(x => pool.some(q => x.of(q) && x.of(q) !== '미분류')).map(x => x.k));
+    const up = x => { let p = x.parent; while (p && !has.has(p)) p = RANGE_BY[p].parent; return p; };
     const sec = x => {
-      if (x.parent && !(r[x.parent] || []).length) return `<p class="field-label">${x.label}</p><p class="note" style="margin:0 0 12px">${RANGE_BY[x.parent].label}를 먼저 고르면 그 안의 ${x.label}을 고를 수 있어요.</p>`;
+      if (!has.has(x.k)) return '';
+      const pk = up(x);
+      if (pk && !(r[pk] || []).length) return `<p class="field-label">${x.label}</p><p class="note" style="margin:0 0 12px">${RANGE_BY[pk].label}를 먼저 고르면 그 안의 ${x.label}을 고를 수 있어요.</p>`;
       const m = new Map(); for (const q of pool) if (inRange(q, r, rangeBelow(x.k))) { const v = x.of(q); if (v) m.set(v, (m.get(v) || 0) + 1); }
       const vals = [...m.keys()].sort((a, b) => x.k === 'year' ? b.localeCompare(a, 'ko', { numeric: true }) : 0), sel = r[x.k] || [];
       if (!vals.length) return '';

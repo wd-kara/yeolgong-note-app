@@ -12,14 +12,16 @@ function seeded(list, seed) {
   let t = seed >>> 0; const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
   const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
 }
-/* 세부 범위 (V4.14.16 복구): 카드.range = { year:[], large:[], middle:[], topic:[] } — 비어 있으면 전체.
+/* 세부 범위 (V4.14.16 복구): 카드.range = { year:[], large:[], middle:[], small:[], detail:[], topic:[] } — 비어 있으면 전체.
    대분류 › 중분류 › 유형(소분류) 순으로 좁혀지고, 연도는 따로 걸려요. 새 기준을 더하려면 RANGE에 한 줄만 추가하면 돼요. */
 const RANGE = [
   { k: 'year', label: '연도', of: q => q.year ? String(q.year) : '', unit: '년' },
   { k: 'large', label: '대분류', of: q => q.categoryLarge || '' },
   { k: 'middle', label: '중분류', of: q => q.categoryMiddle || '', parent: 'large' },
-  { k: 'topic', label: '유형', of: q => q.topic || '', parent: 'middle' }
-];
+  { k: 'small', label: '소분류', of: q => q.categorySmall || '', parent: 'middle' },
+  { k: 'detail', label: '세분류', of: q => q.categoryDetail || '', parent: 'small' },
+  { k: 'topic', label: '유형', of: q => q.topic || '', parent: 'detail' }
+];   // 교재에 없는 단계(값이 없는 열)는 고르기 창에서 건너뛰어요
 const RANGE_BY = Object.fromEntries(RANGE.map(r => [r.k, r]));
 // 이 단계와 그 아래 단계(중분류 → 유형)는 빼고 거르기: 고르기 창에서 위 단계 칩이 사라지지 않게
 const rangeBelow = k => { const out = new Set([k]); for (const r of RANGE) if (r.parent && out.has(r.parent)) out.add(r.k); return out; };

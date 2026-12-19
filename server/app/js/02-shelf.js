@@ -128,7 +128,7 @@ const LocalHist = {
 };
 
 /* 서버 호출 연결: 교재 API 추가 + 기록을 서버 교재/기기 교재로 나눠 보냄 */
-Object.assign(JSON_API, { getCatalog: 'getCatalogV4', getCovers: 'getCoversV4', getBook: 'getBookV4', importSheet: 'importSheetV4' });
+Object.assign(JSON_API, { getCatalog: 'getCatalogV4', getCovers: 'getCoversV4', getBookInfo: 'getBookInfoV4', getBook: 'getBookV4', importSheet: 'importSheetV4' });
 const apiCall0 = Api.call.bind(Api);
 Api.call = function (name, ...args) {
   if (name === 'getStudyData') return Promise.all([apiCall0(name, ...args), BookStore.load()]).then(([d]) => { LocalHist.server = d && d.history || {}; if (d) d.history = LocalHist.merged(); return d; });
@@ -214,7 +214,7 @@ const Shelf = {
     const subjects = [...new Set(qs.map(q => q.subject))];
     const rows = qs.map((q, i) => ({ ...q, id: id + '::' + (q.id || i + 1), source: q.source || title }));
     await BookStore.put(id, rows);
-    const old = this.book(id), meta = { id, title, source, subjects, count: rows.length, examIds: old ? old.examIds : [], ver: opt.ver || '', desc: opt.desc || '', updatedAt: Date.now() };
+    const old = this.book(id), meta = { id, title, source, subjects, count: rows.length, examIds: old ? old.examIds : [], ver: opt.ver || '', desc: opt.desc || '', author: opt.author || '', updatedAt: Date.now() };
     if (old) Object.assign(old, meta); else this.data.books.push(meta);
     if (examId) this.linkBook(id, examId, true);
     return id;
@@ -226,7 +226,7 @@ Shelf.init();
 const IMPORT_COLS = {
   subject: ['subject', '과목'], question: ['question', '문제', '지문'], option1: ['option1', '보기1', '①'], option2: ['option2', '보기2', '②'], option3: ['option3', '보기3', '③'], option4: ['option4', '보기4', '④'], option5: ['option5', '보기5', '⑤'],
   answer: ['answer', '정답'], explanationText: ['explanationText', 'explanation', '해설', '상세해설'], summary: ['summary', '핵심이론', '핵심정리'], year: ['year', '연도'], exam: ['exam', '회차'], number: ['number', '번호'],
-  topic: ['topic', '유형', '세부유형'], categoryLarge: ['categoryLarge', '대분류'], categoryMiddle: ['categoryMiddle', '중분류'], id: ['id', '문항ID'],
+  topic: ['topic', '유형', '세부유형'], categoryLarge: ['categoryLarge', '대분류'], categoryMiddle: ['categoryMiddle', '중분류'], categorySmall: ['categorySmall', '소분류'], categoryDetail: ['categoryDetail', '세분류'], id: ['id', '문항ID'],
   explanation1: ['explanation1', '해설1'], explanation2: ['explanation2', '해설2'], explanation3: ['explanation3', '해설3'], explanation4: ['explanation4', '해설4'], explanation5: ['explanation5', '해설5']
 };
 const jsonish = (v, d) => { if (v && typeof v === 'object') return v; try { const j = JSON.parse(String(v || '')); return j && typeof j === 'object' ? j : d; } catch (e) { return d; } };
@@ -297,7 +297,7 @@ const Importer = {
         const shape = QShape.build(Array.isArray(r.options) ? r.options : [1, 2, 3, 4, 5].map(n => r['option' + n]), raw,
           Array.isArray(r.explanations) ? r.explanations : [1, 2, 3, 4, 5].map(n => r['explanation' + n]));
         ok.push({ id: String(r.id || i + 1), subject: String(r.subject).trim(), year: Number(r.year) || yr, exam: Number(r.exam) || 1, number: Number(r.number) || i + 1,
-          topic: String(r.topic || ''), categoryLarge: String(r.categoryLarge || '미분류'), categoryMiddle: String(r.categoryMiddle || '미분류'),
+          topic: String(r.topic || ''), categoryLarge: String(r.categoryLarge || '미분류'), categoryMiddle: String(r.categoryMiddle || '미분류'), categorySmall: String(r.categorySmall || ''), categoryDetail: String(r.categoryDetail || ''),
           question: String(r.question).trim(), ...shape,
           reference: String(r.reference || ''), source: String(r.source || ''), explanationText: String(r.explanationText || ''), summary: String(r.summary || '').trim(), ...(r.typeNote ? { typeNote: String(r.typeNote) } : {}), ...(r.noteOrder != null ? { noteOrder: +r.noteOrder } : {}), ...(r.typeLarge ? { typeLarge: String(r.typeLarge), typeMiddle: String(r.typeMiddle || '') } : {}), keywords: jsonish(r.keywords, []), highlights: jsonish(r.highlights, {}) });
       } catch (e) { errors.push(`${i + 2}번째 줄: ${e.message}`); }
@@ -370,7 +370,7 @@ const Catalog = {
     }
     const r = !LIVE && window.YG_DEMO_BOOKS && window.YG_DEMO_BOOKS[item.id] || await Api.call('getBook', item.id), n = Importer.normalize(Importer.table(r.rows)); Importer.applyNotes(n.ok, r.notes);
     if (!n.ok.length) throw Error('교재에 읽을 수 있는 문제가 없어요. ' + (n.errors[0] || ''));
-    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: item.ver || r.ver, desc: r.desc || item.desc });
+    await Shelf.addImported(r.title || item.title, 'ygn', n.ok, Shelf.book(item.id) ? null : examId, { id: item.id, ver: item.ver || r.ver, desc: r.desc || item.desc, author: r.author || item.author || '' });
     if ('cover' in r) Covers.fromServer(item.id, r.cover);
     return { count: n.ok.length, errors: n.errors.length };
   }

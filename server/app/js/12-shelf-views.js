@@ -1,5 +1,7 @@
 /* ── 8-B. 시험 · 교재 화면 (시험 선택 · 시험 관리 · 책장 · 교재 추가) ── */
-const srcBadge = s => `<span class="src src-${s}">${SRC[s] || s}</span>`;
+// 교재 배지 = 만든 사람 (12/19 사용자: 열공노트·학원·공유를 따로 나누지 말고 저자를 보여 주기). 내가 넣은 교재는 '내 교재'
+const bookAuthor = b => b.source === 'ygn' || b.builtin ? (b.author || '열공노트') : '내 교재';
+const srcBadge = b => `<span class="src src-${b.source === 'ygn' || b.builtin ? 'ygn' : 'phone'}">${esc(bookAuthor(b))}</span>`;
 const COVER = ['#2F5BEA', '#1E9E62', '#B7791F', '#7C5CD6', '#5B6270', '#D0533F'];
 const coverOf = b => COVER[[...b.id].reduce((a, c) => a + c.charCodeAt(0), 0) % COVER.length];
 // 표지 한 장: src(이미지)가 있으면 이미지, 없으면 제목으로 그린 기본 표지
@@ -15,7 +17,7 @@ const SV = {
       ${Shelf.data.exams.map(e => { const bs = Shelf.booksOf(e.id), open = UI.openExam === e.id || (!UI.openExam && e.id === cur);
         return `<div class="card tree"><div class="tree-head"><button class="grow" data-act="exam-open" data-v="${e.id}"><b>${esc(e.name)} <span class="dday sm">${Shelf.ddayText(e)}</span></b><span class="caption tert">${e.subjects.length}과목 · 교재 ${bs.length}권 · 학습카드 ${Cards.list.filter(c => c.exam === e.id).length}장</span></button><button class="icon-btn" data-act="exam-edit" data-v="${e.id}" aria-label="시험 정보 수정">${ic('grid')}</button></div>
         ${open ? `<label class="row exam-date"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate || '')}" data-act-change="exam-date" data-v="${e.id}"></label><div class="tree-sub"><span class="grow">교재 ${bs.length}권</span><span class="caption tert">한 권에 여러 과목이 들어 있어도 한 번만 저장돼요</span></div>
-          ${bs.map(b => `<div class="tree-book2"><div class="tb-top"><span class="grow"><b>${esc(b.title)}</b><span class="caption tert"> · 문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}<button class="tree-x" data-act="book-unlink" data-v="${e.id}|${b.id}" aria-label="${esc(b.title)} 이 시험에서 빼기">빼기</button></div><div class="tb-subs">${b.subjects.map(s => `<span class="chip info ${e.subjects.includes(s) ? 'on' : ''}">${esc(s)}</span>`).join('')}</div></div>`).join('') || '<p class="note" style="padding:8px 16px 12px">연결된 교재가 없어요. 교재를 연결하면 교재 속 과목이 자동으로 들어와요.</p>'}
+          ${bs.map(b => `<div class="tree-book2"><div class="tb-top"><span class="grow"><b>${esc(b.title)}</b><span class="caption tert"> · 문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b)}<button class="tree-x" data-act="book-unlink" data-v="${e.id}|${b.id}" aria-label="${esc(b.title)} 이 시험에서 빼기">빼기</button></div><div class="tb-subs">${b.subjects.map(s => `<span class="chip info ${e.subjects.includes(s) ? 'on' : ''}">${esc(s)}</span>`).join('')}</div></div>`).join('') || '<p class="note" style="padding:8px 16px 12px">연결된 교재가 없어요. 교재를 연결하면 교재 속 과목이 자동으로 들어와요.</p>'}
           <div class="tree-sub"><span class="grow">과목 ${e.subjects.length}개</span><span class="caption tert">교재에서 자동으로 채워져요</span></div>
           <div class="tb-subs pad">${e.subjects.map(s => { const n = bs.filter(b => b.subjects.includes(s)).length; return `<span class="chip info sub-chip">${esc(s)}<span class="caption tert">${n ? '교재 ' + n : '교재 없음'}</span><button class="sub-x" data-act="sub-del" data-v="${e.id}|${esc(s)}" aria-label="${esc(s)} 과목 삭제">✕</button></span>`; }).join('')}<button class="chip info add-chip" data-act="exam-edit" data-v="${e.id}">+ 과목</button></div>
           <div class="tree-foot"><button class="link" data-act="link-open" data-v="${e.id}">${ic('plus', 'sm')} 책장에서 교재 연결</button></div>` : ''}</div>`; }).join('')}
@@ -41,10 +43,6 @@ const SV = {
     if (!C.error) C.ensure();   // 지난 목록을 먼저 보여 주고 뒤에서 새로 받기
     return `<div class="find-search">${ic('search', 'tert')}<input class="input" id="find-q" type="search" placeholder="교재 · 시험 이름으로 찾기" value="${esc(UI.findQ || '')}" autocomplete="off"></div>
       <div id="find-list">${this.findList()}</div>
-      <div class="sec-head"><h3>공개 교재</h3><span class="caption tert">준비 중</span></div>
-      <div class="card state"><b>다른 사용자가 공개한 교재</b><p class="body-s" style="margin-top:6px">내가 만든 교재를 공개하고, 다른 사람이 공개한 교재를 받아 볼 수 있게 할 예정이에요.</p></div>
-      <div class="sec-head"><h3>학원 제휴 교재</h3><span class="caption tert">준비 중</span></div>
-      <div class="card state"><b>제휴 학원의 문제집</b><p class="body-s" style="margin-top:6px">구매하면 바로 책장에 들어오게 할 예정이에요.</p></div>
       <p class="note">교재나 표지가 바뀌면 '업데이트'가 떠요. 받은 교재는 내 책장에 들어가요.</p>`;
   },
   // 검색 결과 부분만 (검색창은 그대로 두고 이 부분만 바꿔야 한글 입력이 안 끊겨요)
@@ -73,14 +71,34 @@ const SV = {
     const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
     const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
     const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
-    return `<div class="card store-item" data-id="${esc(c.id)}">${coverHtml({ id, title: c.title }, 'sm', CatCovers.get(c) || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.pending ? '교재 정리 중…' : '문제 ' + Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+    return `<div class="card store-item" data-id="${esc(c.id)}"><button class="si-open" data-act="book-info" data-v="${esc(c.id)}" aria-label="${esc(c.title)} 자세히 보기">${coverHtml({ id, title: c.title }, 'sm', CatCovers.get(c) || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${esc(c.author || '열공노트')} · ${c.pending ? '교재 정리 중…' : '문제 ' + Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span></button><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+  },
+  // 교재 상세 (V4.14.17): 교재정보 탭 전체 + 목차(대분류 › 중분류, 문제 수·유형 수). 유료 교재가 생기면 미리보기 자리로 써요.
+  bookInfo() {
+    const c = (Catalog.list || []).find(x => x.id === UI.infoId);
+    if (!c) return { html: `${this.top('교재 정보', { back: 'info-back', sync: false })}<p class="state">교재를 찾을 수 없어요.</p>` };
+    const id = c.builtin ? BUILTIN_BOOK : c.id, have = Shelf.book(id), upd = have && !c.builtin && c.ver && have.ver !== c.ver, busy = UI.storeBusy === c.id;
+    const info = BookInfo.get(c), count = c.builtin ? (Shelf.bankServer || []).length : c.count;
+    const toc = info && info.toc || [];
+    const meta = n => `<span class="caption tert">${n.n.toLocaleString()}문제${n.types ? ' · ' + n.types + '유형' : ''}</span>`;
+    const tree = (list, d) => list.map(n => n.kids && n.kids.length ? `<details class="toc-g d${d}" ${d === 0 && toc.length <= 3 ? 'open' : ''}><summary><span>${d ? esc(n.name) : `<b>${esc(n.name)}</b>`}</span>${meta(n)}</summary><div class="toc-m">${tree(n.kids, d + 1)}</div></details>`
+      : `<div class="toc-leaf d${d}"><span>${d ? esc(n.name) : `<b>${esc(n.name)}</b>`}</span>${meta(n)}</div>`).join('');
+    const tocHtml = toc.length ? tree(toc, 0) : info && !info.loading ? '<p class="note">목차 정보가 없어요.</p>' : '<p class="note">목차를 불러오는 중…</p>';
+    const full = info && info.full || c.desc || '';
+    return { html: `${this.top('교재 정보', { back: 'info-back', sync: false })}
+      <section class="bi-head">${coverHtml({ id, title: c.title }, '', CatCovers.get(c) || Covers.get(id))}<div class="grow"><h2 class="title-m">${esc(c.title)}</h2>
+        <p class="caption tert">${esc(c.author || '열공노트')}</p><p class="body-s">문제 ${Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</p>
+        <p class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</p></div></section>
+      ${full ? `<div class="sec-head"><h3>교재 소개</h3></div><div class="card bi-desc">${esc(full)}</div>` : ''}
+      <div class="sec-head"><h3>목차</h3></div><div class="card bi-toc">${tocHtml}</div>`,
+      cta: `<button class="btn ${have && !upd ? 'secondary' : 'primary'} l" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${busy ? '받는 중…' : upd ? '업데이트' : have ? '받은 교재예요' : '받기'}</button>` };
   },
   bookCard(b) {
     const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
     return `<div class="book-card" title="${esc(exams.join(', '))}">
       ${ed ? `<label class="cv-wrap">${coverHtml(b)}<span class="cv-btn">표지 바꾸기</span><input type="file" accept="image/*" data-act-change="cover-file" data-v="${esc(b.id)}" hidden></label>` : `<button class="cv-tap" data-act="book-start" data-v="${esc(b.id)}" aria-label="${esc(b.title)} 학습하기">${coverHtml(b)}</button>`}
       <b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.length}과목</span>
-      ${exams.length ? '' : '<span class="caption warn-t">시험에 연결 안 됨</span>'}<span>${srcBadge(b.source)}</span>
+      ${exams.length ? '' : '<span class="caption warn-t">시험에 연결 안 됨</span>'}<span>${srcBadge(b)}</span>
       ${ed && Covers.mine(b.id) ? `<button class="cv-reset" data-act="cover-reset" data-v="${esc(b.id)}">${b.source === 'ygn' && !b.builtin ? '열공노트 표지로' : '기본 표지로'}</button>` : ''}
       ${ed ? `<button class="del" data-act="book-del" data-v="${b.id}" aria-label="${esc(b.title)} 삭제">−</button>` : ''}</div>`;
   },
@@ -169,7 +187,7 @@ const SHEETS = {
   link() {
     const e = Shelf.exam(UI.sheet.id);
     return `<div class="sheet-head"><h2>교재 연결 · ${esc(e.name)}</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
-      <div class="sheet-body">${Shelf.data.books.map(b => `<button class="pick-row ${b.examIds.includes(e.id) ? 'on' : ''}" data-act="link-toggle" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b.source)}</button>`).join('') || '<p class="state">책장에 교재가 없어요.</p>'}</div>
+      <div class="sheet-body">${Shelf.data.books.map(b => `<button class="pick-row ${b.examIds.includes(e.id) ? 'on' : ''}" data-act="link-toggle" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b)}</button>`).join('') || '<p class="state">책장에 교재가 없어요.</p>'}</div>
       <div class="sheet-foot"><button class="btn primary l" data-act="link-done">완료</button></div>`;
   }
 };
@@ -252,6 +270,8 @@ Object.assign(ACT, {
   'find-exam': v => { UI.findExam = v; UI.findN = 0; },
   'find-view': v => { Store.prefs.findView = v; Store.savePrefs(); },
   'find-more': () => Find.more(),
+  'book-info': v => { if (UI.view !== 'bookInfo') (UI.backOf || (UI.backOf = {})).bookInfo = UI.view; UI.infoId = v; UI.go('bookInfo'); },
+  'info-back': () => goBack('shelf'),
   // 새로고침: 받던 목록은 그대로 보여 주고 새 목록이 오면 바꿔요 (실패하면 이전 목록 유지)
   'store-reload': () => { if (Catalog.loading) return; const had = !!(Catalog.list && Catalog.list.length); Catalog.error = ''; Catalog.fresh = true; const p = Catalog.fetch(true); UI.render(); p.then(ok => { if (had) UI.toast(ok ? '교재 목록을 새로 받았어요.' : '교재 목록을 새로 받지 못했어요.'); UI.render(); }); },
   'store-get': async v => {
@@ -280,6 +300,17 @@ Object.assign(ACT, {
 NO_RENDER.add('go'); NO_RENDER.add('go-desk'); NO_RENDER.add('go-shelf');
 CHANGE['find-sort'] = el => { Store.prefs.findSort = el.value; Store.savePrefs(); UI.findN = 0; Find.paint(); };
 /* 교재 찾기 목록 도우미: 분류·정렬·나눠 보여 주기 */
+/* 교재 상세 정보 (목차·전체 소개): 열 때 한 번 받아 메모리에 둬요 */
+const BookInfo = {
+  mem: new Map(),
+  get(c) {
+    const k = c.id + '@' + (c.ver || ''), hit = this.mem.get(k); if (hit) return hit;
+    if (c.builtin || !LIVE) { const v = { toc: [], full: c.desc || '' }; this.mem.set(k, v); return v; }
+    this.mem.set(k, { loading: true });
+    Api.call('getBookInfo', c.id).then(r => this.mem.set(k, r || { toc: [] })).catch(e => { console.warn('[열공노트] 교재 정보', e); this.mem.set(k, { toc: [], full: c.desc || '' }); }).then(() => { if (UI.view === 'bookInfo') UI.render(); });
+    return this.mem.get(k);
+  }
+};
 const Find = {
   PAGE: 15,
   SORTS: { basic: '기본 순서', name: '이름순', many: '문제 많은 순', mine: '안 받은 교재 먼저' },

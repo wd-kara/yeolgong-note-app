@@ -46,7 +46,7 @@ const G = {
 };
 module.exports = {
   DB_ID, fetches,
-  load(code) { return new Function(...Object.keys(G), code + '\nreturn { getCatalogV4, getCoversV4, getBookV4, folderBooks_, setupBooksFolder };')(...Object.values(G)); },
+  load(code) { return new Function(...Object.keys(G), code + '\nreturn { getCatalogV4, getCoversV4, getBookInfoV4, getBookV4, folderBooks_, setupBooksFolder };')(...Object.values(G)); },
   touch(id) { items[id].updated = clock++; },
   decode: d => Buffer.from(String(d).split(',')[1] || '', 'base64').toString()
 };

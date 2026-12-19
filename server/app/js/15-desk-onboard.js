@@ -69,7 +69,7 @@ const Onboard = {
     } else {
       const bs = Shelf.data.books;
       body = bs.length ? `<h2 class="title-l">교재가 준비됐어요</h2><p class="body-s muted">더 넣을 교재가 있으면 추가해 주세요.</p>
-        <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}</div>`).join('')}
+        <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b)}</div>`).join('')}
         <button class="pick-row add" data-act="sheet-open" data-v="addbook">${ic('plus')} 교재 추가</button></div>`
         : `<h2 class="title-l">교재를 추가해요</h2><div class="card state" style="margin-top:16px"><b>책장이 비어 있어요</b><p class="body-s" style="margin:6px 0 14px">교재를 추가해 보세요.</p>
           <button class="opt-card" data-act="go" data-v="storeView"><span class="ico ygn">${ic('down')}</span><span class="grow"><b>열공노트 서점 가기</b></span></button>

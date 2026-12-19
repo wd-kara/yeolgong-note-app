@@ -290,6 +290,7 @@ const LOCAL = {
   saveGoalSync: req => backend().saveGoal(req),
   getCatalogV4: opt => publicCall('getCatalogV4', opt ? [opt] : []),
   getCoversV4: ids => publicCall('getCoversV4', [ids]),
+  getBookInfoV4: id => publicCall('getBookInfoV4', [id]),
   getBookV4: id => publicCall('getBookV4', [id]),
   importSheetV4: url => backend().importSheet(url),
   reportErrorV4: r => publicCall('reportErrorV4', [r]),
