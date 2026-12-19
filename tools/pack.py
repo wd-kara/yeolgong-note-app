@@ -21,6 +21,6 @@ HEAD = '''<meta name="theme-color" content="#F6F7F9">
 html = app.replace('<base target="_top">\n', '', 1)
 assert html.count('<meta charset="utf-8">') == 1 and html.count('<script>') == 1
 html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + HEAD, 1)
-html = html.replace('<script>', '<script src="config.js"></script>\n<script src="bridge.js"></script>\n<script>', 1)
+html = html.replace('<script>', '<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script src="bridge.js"></script>\n<script>', 1)
 open(P('web', 'index.html'), 'w', encoding='utf-8').write(html)
 print('Code.gs', len(code), '· index.html', len(html))

@@ -36,7 +36,7 @@ const swap = (from, to) => {
 swap('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css', 'vendor/pretendard.css');
 swap('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'vendor/xlsx.full.min.js');
 swap('viewport-fit=cover', 'viewport-fit=auto');           // 상단바가 상태표시줄 아래로 들어가지 않게
-swap('<script src="bridge.js"></script>', '<script src="cloud.js"></script>\n<script src="bridge.js"></script>\n<script src="native.js"></script>');
+swap('<script src="bridge.js"></script>', '<script src="bridge.js"></script>\n<script src="native.js"></script>');  // cloud.js는 pack.py가 이미 넣음
 html = html.replace(/<link rel="manifest"[^>]*>\n?/, '');
 fs.writeFileSync(idx, html);
 

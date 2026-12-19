@@ -147,7 +147,8 @@ const CloudBackend = {
       else { const r = JSON.parse(await remote('getQuestionsPublic', [qver], publicUrl())); out.qver = r.qver; out.questions = r.questions; }
     } catch (e) { out.error = e; }
     if (this.ready()) {
-      try { out.history = summarizeRows(await CLOUD.readRows()); out.plan = await CLOUD.readJson('plan.json'); }
+      // 학습카드 등 학습 위치는 appdata.json 동기화(cloud.js §8)가 항목별로 합쳐요. plan.json(통째 덮어쓰기)은 백업으로만 써요
+      try { out.history = summarizeRows(await CLOUD.readRows()); }
       catch (e) { out.error = out.error || e; if (e.login) loginNeeded(); }
     }
     return out;
@@ -220,7 +221,7 @@ function flush() {
       const cur = ls.get(K.planQ, null); if (cur && cur.savedAt === plan.savedAt) ls.del(K.planQ);
     }
     lastError = ''; status(navigator.onLine ? 'online' : 'offline');
-  })().catch(e => { lastError = e.message; if (e.login) loginNeeded(); status(e.offline ? 'offline' : 'error'); throw e; })
+  })().catch(e => { lastError = e.message; if (e.login) loginNeeded(); else status(e.offline ? 'offline' : 'error'); throw e; })
     .finally(() => {
       flushing = null;
       // 보내는 도중(학습 위치 저장 등)에 새 기록이 쌓였으면 한 번 더 보냄
@@ -315,7 +316,12 @@ function ensureUI() {
   if (pill || !document.body) return;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   pill = document.createElement('button'); pill.id = 'yg-pill'; pill.hidden = true; pill.type = 'button';
-  pill.addEventListener('click', () => { if (state === 'offline' && backend().ready()) flushQuiet(); else openSetup(); });
+  pill.addEventListener('click', async () => {
+    if (state === 'offline' && backend().ready()) return flushQuiet();
+    // 로그인은 되어 있는데 토큰만 끝난 경우(PC 웹): 바로 이어서 로그인
+    if (state === 'login' && CLOUD && CLOUD.signedIn()) { try { await CLOUD.getToken(true, true); status('online'); flushQuiet(); CLOUD.profile.sync().catch(() => {}); } catch (e) { toast(e.message); } return; }
+    openSetup();
+  });
   setup = document.createElement('div'); setup.id = 'yg-setup'; setup.hidden = true;
   setup.innerHTML = `<div class="box" role="dialog" aria-label="계정·저장 위치">
     <section data-panel="cloud">
@@ -406,7 +412,7 @@ async function logoutAccount() {
   let ok = true;
   const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('시간 초과')), ms))]);
   try { await wait(flush(), 20000); } catch (e) { ok = false; }
-  try { if (!(await wait(CLOUD.profile.sync(), 30000))) ok = false; } catch (e) { ok = false; }
+  try { if (!(await wait(CLOUD.profile.sync({ noApply: true }), 30000))) ok = false; } catch (e) { ok = false; }
   const n = ls.get(K.queue, []).length + (ls.get(K.planQ, null) ? 1 : 0);
   if ((!ok || n) && !confirm('인터넷 연결이 불안정해 아직 드라이브에 저장하지 못한 자료가 있어요.\n지금 로그아웃하면 저장하지 못한 자료는 지워져요.\n\n[취소]를 누르고 인터넷 연결 뒤 다시 로그아웃하는 것을 추천해요. 그래도 로그아웃할까요?')) return;
   await CLOUD.profile.leave();
@@ -423,6 +429,7 @@ function status(s) {
   let text = '', cls = '';
   if (mode() === 'server' && !ownerUrl()) { text = '서버 연결 설정'; cls = 'err'; }
   else if (mode() === 'cloud' && !CLOUD.signedIn()) { text = n ? `구글 로그인하고 기록 ${n}개 저장` : '구글 로그인하고 기록 저장'; cls = 'err'; }
+  else if (mode() === 'cloud' && state === 'login') { text = '눌러서 구글 로그인 이어가기'; cls = 'err'; }
   else if (state === 'error') { text = mode() === 'cloud' ? '드라이브 저장 확인 필요' : '서버 연결 확인 필요'; cls = 'err'; }
   else if (state === 'offline' || !navigator.onLine) text = n ? `오프라인 · 보낼 기록 ${n}개` : '오프라인 · 기기에 저장 중';
   if (!text) { if (!toastTimer) pill.hidden = true; return; }
@@ -447,7 +454,13 @@ function decorateProfile() {
 }
 window.addEventListener('online', () => { status('online'); flushQuiet(); });
 window.addEventListener('offline', () => status('offline'));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) flushQuiet(); });
+let lastPull = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+  flushQuiet();
+  // 다시 띄우면 다른 기기(PC 등)에서 푼 기록 받기
+  if (mode() === 'cloud' && backend().ready() && Date.now() - lastPull > 15e3) { lastPull = Date.now(); readQuestions().then(local => local && refreshInBackground([], local)); }
+});
 document.addEventListener('DOMContentLoaded', () => {
   status();
   new MutationObserver(decorateProfile).observe(document.body, { childList: true, subtree: true });

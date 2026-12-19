@@ -48,6 +48,7 @@ const UI = {
     el.title = [f, rec].filter(Boolean).join(' · ');
   },
   render(top) {
+    if (window.YG_CLOUD) setTimeout(() => window.YG_CLOUD.profile.afterUi(), 0);  // 풀이·창이 끝나면 기다리던 다른 기기 자료 반영
     const root = $('app'); if (!root) return;
     const de = document.documentElement, pf = Store.prefs;
     de.dataset.theme = pf.theme === 'system' ? '' : pf.theme;
