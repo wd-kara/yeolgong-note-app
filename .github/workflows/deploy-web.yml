@@ -1,0 +1,31 @@
+name: PC 웹 올리기 (GitHub Pages)
+
+# main에 올리면(또는 Actions 탭에서 'Run workflow') web/ 폴더를 공개 저장소의 gh-pages 브랜치로 올립니다.
+# 준비 (처음 한 번): 공개 저장소 wd-kara/yeolgong-web + 이 저장소 Secrets에 PAGES_TOKEN
+#   (그 저장소만 Contents 읽기/쓰기 권한이 있는 fine-grained 토큰). 토큰이 없으면 이 작업은 건너뜁니다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  PAGES_REPO: wd-kara/yeolgong-web
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: PC 웹 올리기
+        env:
+          TOKEN: ${{ secrets.PAGES_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "PAGES_TOKEN이 없어 건너뜀"; exit 0; fi
+          VER=$(node -p "require('./package.json').version")
+          rm -rf /tmp/site && cp -r web /tmp/site && touch /tmp/site/.nojekyll
+          cd /tmp/site
+          git init -q -b gh-pages
+          git config user.name "yeolgong-bot"; git config user.email "yeolgong-bot@users.noreply.github.com"
+          git add -A && git commit -qm "열공노트 PC 웹 $VER"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${PAGES_REPO}.git" gh-pages
+          echo "올림: https://wd-kara.github.io/yeolgong-web/ ($VER)"
