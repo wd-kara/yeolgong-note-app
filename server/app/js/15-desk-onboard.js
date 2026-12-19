@@ -48,7 +48,7 @@ const Onboard = {
     }
     if (this.step === 2 && !load(ONBOARD_KEY, false) && UI.view !== 'home') { UI.sheet = null; UI.view = 'home'; UI.p = {}; } },
   view() {
-    if (!Catalog.list && !Catalog.loading && !Catalog.error) setTimeout(() => Catalog.fetch().then(() => UI.render()), 0);  // 시험 목록에 열공노트 교재 시험도 보이게
+    if (!Catalog.error) Catalog.ensure();  // 시험 목록에 열공노트 교재 시험도 보이게
     const s = this.step, dots = `<div class="ob-dots">${['시험 고르기', '학습카드 추가', '교재 추가'].map((l, i) => `<span class="${i < s ? 'done' : i === s ? 'on' : ''}"><i>${i < s ? '✓' : i + 1}</i>${l}</span>`).join('')}</div>`;
     let body, cta;
     if (s === 0 && !this.pick().who) {
@@ -69,7 +69,7 @@ const Onboard = {
     } else {
       const bs = Shelf.data.books;
       body = bs.length ? `<h2 class="title-l">교재가 준비됐어요</h2><p class="body-s muted">더 넣을 교재가 있으면 추가해 주세요.</p>
-        <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b.source)}</div>`).join('')}
+        <div class="section">${bs.map(b => `<div class="pick-row on"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()}</span></span>${srcBadge(b)}</div>`).join('')}
         <button class="pick-row add" data-act="sheet-open" data-v="addbook">${ic('plus')} 교재 추가</button></div>`
         : `<h2 class="title-l">교재를 추가해요</h2><div class="card state" style="margin-top:16px"><b>책장이 비어 있어요</b><p class="body-s" style="margin:6px 0 14px">교재를 추가해 보세요.</p>
           <button class="opt-card" data-act="go" data-v="storeView"><span class="ico ygn">${ic('down')}</span><span class="grow"><b>열공노트 서점 가기</b></span></button>
@@ -82,7 +82,7 @@ const Onboard = {
 };
 document.addEventListener('input', e => {
   if (e.target.id === 'ob-q') { const o = Onboard.pick(); o.q = e.target.value; const l = $('ob-list'); if (l) l.innerHTML = ObExam.rows(o); }
-  if (e.target.id === 'find-q') { UI.findQ = e.target.value; const l = $('find-list'); if (l) l.innerHTML = V.findList(); }
+  if (e.target.id === 'find-q') { UI.findQ = e.target.value; UI.findN = 0; const l = $('find-list'); if (l) l.innerHTML = V.findList(); }
   if (e.target.id === 'imp-exam-q') { const o = UI.examQ; o.q = e.target.value; const l = $('imp-exam-list'); if (l) l.innerHTML = ObExam.rows({ ...o, name: Shelf.exam(UI.imp?.examId)?.name }, 'imp-exam-name'); }
   if (e.target.dataset && e.target.dataset.imp === 'title' && UI.imp) UI.imp.title = e.target.value;   // 시험 고르기 시트를 열었다 닫아도 적은 이름 유지
   if (e.target.id === 'cf-exam-q') { const o = UI.examQ; o.q = e.target.value; const l = $('cf-exam-list'); if (l) l.innerHTML = ObExam.rows({ ...o, name: Shelf.exam(CardForm.draft().exam)?.name }, 'cf-exam-name'); }

@@ -10,6 +10,9 @@ window.YG_CONFIG = {
   // 기록은 각 사용자 구글 드라이브에 저장합니다. (Code.gs V4.5.0 이상: 쓰기는 관리자 키 필요)
   // 앱 다운로드 주소(플레이스토어 등). 넣으면 친구 초대 문구에 '앱 받기' 링크가 붙어요.
   appUrl: '',
+  // PC(웹) 구글 로그인: Google Cloud [사용자 인증 정보]의 '웹 애플리케이션' OAuth 클라이언트 ID.
+  // 비워 두면 PC 웹은 지금처럼 로그인 없이(또는 관리자 서버로) 동작해요. 앱(APK)은 이 값과 상관없어요.
+  webClientId: '',
   publicUrl: 'https://script.google.com/macros/s/AKfycbymBJAsR6DclwqK8XhiQ_a8Rx2OXf4pDX466uWY_xqh-l3sAsYo5fGaQGnQ384NGX-B/exec',
   bundle: 'data/questions.json',  // 앱에 함께 넣는 문제 파일(선택)
   timeoutMs: 45000,               // 서버 응답 대기 시간(ms)

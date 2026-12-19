@@ -50,17 +50,24 @@ const ACT = {
   'reorder-done': () => { UI.reorder = false; },
   'card-next-round': v => { Side.end(); Cards.nextRound(v); },
   // 학습카드 추가 화면
-  'cf-exam': v => { const d = CardForm.draft(); if (d.exam !== v) { d.exam = v; d.books = []; d.subjects = []; } UI.sheet = null; },
+  'cf-exam': v => { const d = CardForm.draft(); if (d.exam !== v) { d.exam = v; d.books = []; d.subjects = []; d.range = {}; } UI.sheet = null; },
   'cf-exam-name': v => { if (!v) return; ACT['cf-exam'](ObExam.ensure(v)); },
   'cf-exam-cat': v => { UI.examQ.cat = v; },
-  'cf-book': v => { const d = CardForm.draft(); toggleIn(d.books, v); d.subjects = d.subjects.filter(s => Cards.books(CardForm.preview(d)).some(b => b.subjects.includes(s))); },
+  'cf-book': v => { const d = CardForm.draft(); toggleIn(d.books, v); d.subjects = d.subjects.filter(s => Cards.books(CardForm.preview(d)).some(b => b.subjects.includes(s))); CardForm.prune(d); },
   'cf-book-get': async v => {
     const d = CardForm.draft(), item = (Catalog.list || []).find(x => x.id === v); if (!item || UI.storeBusy) return;
     UI.storeBusy = v; UI.render();
     try { await Catalog.get(item, d.exam); const id = item.builtin ? BUILTIN_BOOK : item.id; if (!d.books.includes(id)) d.books.push(id); UI.storeBusy = null; const sh = UI.sheet; Shelf.commit(`'${item.title}' 교재를 받았어요`); UI.sheet = sh; UI.render(); }
     catch (e) { UI.storeBusy = null; UI.toast(e.message || String(e)); UI.render(); }
   },
-  'cf-sub': v => toggleIn(CardForm.draft().subjects, v),
+  'cf-sub': v => { const d = CardForm.draft(); toggleIn(d.subjects, v); CardForm.prune(d); },
+  'cf-range': (v, el) => { const d = CardForm.draft(), r = d.range || (d.range = {}), k = el.dataset.k; toggleIn(r[k] || (r[k] = []), v); },
+  'cf-range-form': () => { UI.rangeForm = !UI.rangeForm; },
+  'cf-cat': v => { const d = CardForm.draft(), r = d.range || (d.range = {}); r.cat = catToggle(r.cat || [], v, catTree(Cards.base({ ...CardForm.preview(d), range: {} }))); },
+  'cf-cat-open': v => { const o = UI.catOpen || (UI.catOpen = {}); o[v] = !o[v]; },
+  'cf-mode': v => { CardForm.draft().mode = v; },
+  'cf-per': v => { CardForm.draft().perType = v; },
+  'cf-range-clear': () => { const d = CardForm.draft(); d.range = {}; d.subjects = []; },
   'cf-study': v => { CardForm.draft().study = v; },
   'cf-goal': v => { CardForm.draft().goal = +v; },
   'book-start': v => { UI.sheet = { type: 'bookStart', v }; },
@@ -134,7 +141,7 @@ const ACT = {
     const wipe = async () => {
       Prog.state = Prog.blank(); Prog.save(); clearTimeout(Prog.timer); Prog.saving = false; Prog.flush();  // 서버(드라이브)의 학습카드도 비워요
       try { if (window.YG_APP) await Promise.race([window.YG_APP.flush(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', RESET_KEY];
+      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', 'yg-cloud-email', 'yg-cloud-ids', 'yg-profile-owner', 'yeolgong-device-id', 'yg-web-token', RESET_KEY];  // 로그인·기기 정보는 남겨요
       store(RESET_KEY, Date.now());  // 서버에 남은 예전 학습카드가 다시 들어오지 않게
       try { Object.keys(localStorage).filter(k => !keep.includes(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
       try { for (const k of await caches.keys()) if (!/^yg-data/.test(k)) await caches.delete(k); } catch (e) {}
@@ -162,6 +169,9 @@ const NO_RENDER = new Set(['tab', 'go', 'go-home', 'go-study', 'reload', 'card-n
 const CHANGE = {
   flag: el => { const x = V.ctx(); if (x) setFlag(x.q.id, el.checked); UI.render(); },
   'card-date': el => { const e = Shelf.exam(CardForm.draft().exam); if (e) { e.examDate = el.value; Shelf.save(); UI.render(); } },
+  'cf-days': el => { const n = Math.round(Number(el.value)); const d = CardForm.draft(); d.goalDate = n > 0 ? new Date(stamp(localDay()) + n * DAY).toISOString().slice(0, 10) : ''; UI.render(); },
+  'cf-gdate': el => { CardForm.draft().goalDate = el.value || ''; UI.render(); },
+  'cf-per-n': el => { const n = Math.round(Number(el.value)); CardForm.draft().perType = n > 0 ? n : 'all'; UI.render(); },
   'cf-wrong': el => { CardForm.draft().wrongOnly = el.checked; UI.render(); },
   // 교재별 초기화: 그 교재 문제 기록만 (기본 교재는 서버 기록, 그 밖의 교재는 이 기기 기록)
   'reset-book': el => { const b = Shelf.book(el.value); el.value = ''; if (b) UI.confirm(`'${b.title}' 기록을 초기화할까요?`, '이 교재 문제의 회독·정답·오답·연속 정답 기록을 지워요. 중요문제 표시와 학습카드는 남아요. 되돌릴 수 없어요.', '초기화',

@@ -365,3 +365,28 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .optx.ok{background:var(--color-feedback-correct-subtle);border-left:3px solid var(--color-feedback-correct)}
 .optx.bad{background:var(--color-feedback-wrong-subtle);border-left:3px solid var(--color-feedback-wrong)}
 details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color-text-tertiary);font-size:13px;cursor:pointer}details.optx>div{padding-bottom:10px}
+
+/* V4.14.17 교재 찾기: 정렬·보기 크기·간단히 보기 */
+.find-tools{gap:8px;margin:0 0 10px}.find-tools select{width:auto;min-width:0;flex:0 1 auto}
+.store-small .store-item{padding:8px 12px;margin-bottom:6px;gap:10px}.store-small .cover.sm{width:34px;height:46px}.store-small .cover.sm i,.store-small .cover.sm small{display:none}
+.store-small .clamp2{display:none}.store-small .store-item .grow>.caption:last-child{display:none}
+.find-more{margin:4px 0 12px}
+
+.si-open{display:flex;gap:12px;align-items:center;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.bi-head{display:flex;gap:16px;align-items:flex-start;margin:4px 0 8px}.bi-head .cover{width:96px;flex:none}.bi-head .grow{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bi-desc{white-space:pre-wrap;line-height:1.6;font-size:14px}
+.bi-toc{padding:4px 14px}.toc-g{border-bottom:1px solid var(--color-border-default)}.toc-g:last-child{border-bottom:0}
+.toc-g summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;cursor:pointer;list-style:none}.toc-g summary::-webkit-details-marker{display:none}
+.toc-m{padding:0 0 6px 12px;font-size:14px}.toc-m .toc-g{border:0}.toc-m summary{padding:7px 0}
+.toc-leaf{display:flex;justify-content:space-between;gap:8px;padding:7px 0}.toc-leaf.d0{padding:12px 0;border-bottom:1px solid var(--color-border-default)}.toc-leaf.d0:last-child{border-bottom:0}
+
+/* V4.14.18 학습카드 추가: 세부 범위 접기 칸 · 분류 나무 · 목표학습 칸 · 해설 토글 오른쪽 */
+.explain-bar{display:flex;justify-content:flex-end}
+.range-head{margin-top:8px}.range-box{border:1px solid var(--color-border-default);border-top:0;border-radius:0 0 12px 12px;margin-top:-8px;padding:12px 14px 10px;background:var(--color-bg-surface)}
+.cat-tree{display:flex;flex-direction:column;margin-bottom:6px}.cat-row{display:flex;align-items:center;gap:8px;min-height:40px}
+.cat-chk{width:22px;height:22px;flex:none;border-radius:6px;border:1.5px solid var(--color-border-strong,#B8BEC8);background:none;display:grid;place-items:center;font-weight:700;color:#fff;padding:0}
+.cat-chk.on{background:var(--color-brand-default);border-color:var(--color-brand-default)}.cat-chk.on svg{width:14px;height:14px}.cat-chk.part{border-color:var(--color-brand-default);color:var(--color-brand-default)}
+.cat-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8px 0;text-align:left;color:inherit;font:inherit;font-size:14px}
+.range-foot{border-top:1px solid var(--color-border-default);padding-top:10px;margin-top:8px}
+.goal-box{border-left:3px solid var(--color-brand-default);padding:2px 0 4px 12px;margin-top:12px}
+.goal-date,.goal-per{display:flex;align-items:center;gap:8px}.goal-date input[type=number],.goal-per input{width:90px}.goal-date input[type=date]{flex:1;min-width:0}

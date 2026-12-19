@@ -138,7 +138,8 @@ const ServerBackend = {
   importSheet: url => remote('importSheetV4', [url])
 };
 const CloudBackend = {
-  ready: () => !!(CLOUD && CLOUD.signedIn()),
+  // 기기 자료의 주인이 로그인한 계정일 때만 보내요 (계정 전환 중에는 다른 사람 기록이 섞이지 않게)
+  ready: () => !!(CLOUD && CLOUD.signedIn() && !CLOUD.profile.mismatch()),
   async load(legacy, qver) {
     const out = { qver, questions: null, history: null, plan: null, error: null };
     try {
@@ -146,7 +147,8 @@ const CloudBackend = {
       else { const r = JSON.parse(await remote('getQuestionsPublic', [qver], publicUrl())); out.qver = r.qver; out.questions = r.questions; }
     } catch (e) { out.error = e; }
     if (this.ready()) {
-      try { out.history = summarizeRows(await CLOUD.readRows()); out.plan = await CLOUD.readJson('plan.json'); }
+      // 학습카드 등 학습 위치는 appdata.json 동기화(cloud.js §8)가 항목별로 합쳐요. plan.json(통째 덮어쓰기)은 백업으로만 써요
+      try { out.history = summarizeRows(await CLOUD.readRows()); }
       catch (e) { out.error = out.error || e; if (e.login) loginNeeded(); }
     }
     return out;
@@ -219,7 +221,7 @@ function flush() {
       const cur = ls.get(K.planQ, null); if (cur && cur.savedAt === plan.savedAt) ls.del(K.planQ);
     }
     lastError = ''; status(navigator.onLine ? 'online' : 'offline');
-  })().catch(e => { lastError = e.message; if (e.login) loginNeeded(); status(e.offline ? 'offline' : 'error'); throw e; })
+  })().catch(e => { lastError = e.message; if (e.login) loginNeeded(); else status(e.offline ? 'offline' : 'error'); throw e; })
     .finally(() => {
       flushing = null;
       // 보내는 도중(학습 위치 저장 등)에 새 기록이 쌓였으면 한 번 더 보냄
@@ -286,7 +288,9 @@ const LOCAL = {
   getStudyDataV4, recordStudyV4, saveStudyPlan,
   getGoalSyncV4: () => backend().getGoal(),
   saveGoalSync: req => backend().saveGoal(req),
-  getCatalogV4: () => publicCall('getCatalogV4', []),
+  getCatalogV4: opt => publicCall('getCatalogV4', opt ? [opt] : []),
+  getCoversV4: ids => publicCall('getCoversV4', [ids]),
+  getBookInfoV4: id => publicCall('getBookInfoV4', [id]),
   getBookV4: id => publicCall('getBookV4', [id]),
   importSheetV4: url => backend().importSheet(url),
   reportErrorV4: r => publicCall('reportErrorV4', [r]),
@@ -314,7 +318,12 @@ function ensureUI() {
   if (pill || !document.body) return;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   pill = document.createElement('button'); pill.id = 'yg-pill'; pill.hidden = true; pill.type = 'button';
-  pill.addEventListener('click', () => { if (state === 'offline' && backend().ready()) flushQuiet(); else openSetup(); });
+  pill.addEventListener('click', async () => {
+    if (state === 'offline' && backend().ready()) return flushQuiet();
+    // 로그인은 되어 있는데 토큰만 끝난 경우(PC 웹): 바로 이어서 로그인
+    if (state === 'login' && CLOUD && CLOUD.signedIn()) { try { await CLOUD.getToken(true, true); status('online'); flushQuiet(); CLOUD.profile.sync().catch(() => {}); } catch (e) { toast(e.message); } return; }
+    openSetup();
+  });
   setup = document.createElement('div'); setup.id = 'yg-setup'; setup.hidden = true;
   setup.innerHTML = `<div class="box" role="dialog" aria-label="계정·저장 위치">
     <section data-panel="cloud">
@@ -326,6 +335,11 @@ function ensureUI() {
       <div class="row" data-in hidden><button type="button" data-yg="logout">로그아웃</button><button type="button" class="primary" data-yg="close">닫기</button></div>
       <button type="button" class="link" data-yg="to-server">관리자 서버로 연결하기</button>
     </section>
+    <section data-panel="choose" hidden>
+      <h2>이 기기의 학습 자료를 어떻게 할까요?</h2>
+      <p data-choose-msg></p>
+      <div class="row" style="flex-direction:column"><button type="button" class="primary" data-choose="keep"></button><button type="button" data-choose="account"></button><button type="button" data-choose="cancel">로그인 취소</button></div>
+    </section>
     <section data-panel="server" hidden>
       <h2>서버 연결 설정</h2>
       <p>Apps Script [배포 관리]의 웹앱 URL(…/exec)을 붙여 넣으세요.${CLOUD ? ' 관리자 서버에 연결하면 기록이 내 드라이브 대신 관리자 구글시트에 저장돼요. 관리자 키는 Code.gs 맨 위 OWNER_KEY_ 값이에요.' : ' 이 기기에서 한 번만 하면 돼요.'}</p>
@@ -336,19 +350,22 @@ function ensureUI() {
       <button type="button" class="link" data-yg="disconnect" ${CLOUD && ownerUrl() ? '' : 'hidden'}>관리자 서버 연결 끊고 내 드라이브 모드로</button>
     </section></div>`;
   setup.addEventListener('click', async e => {
+    const c = e.target.closest('[data-choose]')?.dataset.choose;
+    if (c && chooseDone) { const f = chooseDone; chooseDone = null; f(c); return; }
+    if (chooseDone) return;                                   // 고르는 중에는 바깥을 눌러도 닫지 않아요
     const a = e.target.closest('[data-yg]')?.dataset.yg;
     if (e.target === setup || a === 'close') { setup.hidden = true; ls.set(K.asked, 1); }
     if (a === 'to-server') panel('server');
     if (a === 'to-cloud') panel('cloud');
     if (a === 'login') {
       const btn = e.target.closest('button'); btn.disabled = true; $s('[data-panel=cloud] [data-err]').textContent = '';
-      try { await CLOUD.signIn(); ls.set(K.asked, 1); location.reload(); }
+      try { await CLOUD.signIn(); ls.set(K.asked, 1); await enterAccount(); }
       catch (err) { $s('[data-panel=cloud] [data-err]').textContent = err.message || String(err); }
       finally { btn.disabled = false; }
     }
     if (a === 'logout') {
-      if (ls.get(K.queue, []).length && !confirm('아직 드라이브에 못 보낸 기록이 있어요. 로그아웃하면 다음에 로그인하는 계정으로 보내져요. 계속할까요?')) return;
-      await CLOUD.signOut(); ls.del(K.hist); ls.del(K.plan); location.reload();
+      const btn = e.target.closest('button'); btn.disabled = true; btn.textContent = '드라이브에 저장 중…';
+      try { await logoutAccount(); } finally { btn.disabled = false; btn.textContent = '로그아웃'; }
     }
     if (a === 'disconnect') { ls.del(K.url); ls.del(K.key); location.reload(); }
     if (a === 'save') {
@@ -372,6 +389,38 @@ function panel(name) {
     $s('[data-panel=server] [data-err]').textContent = lastError && state === 'error' ? lastError : '';
   }
 }
+/* 계정 전환: 로그인 → 이 계정 자료만 기기에 (cloud.js profile) */
+let chooseDone = null;
+function chooseData({ remote }) {
+  ensureUI(); panel('choose'); setup.hidden = false;
+  $s('[data-choose-msg]').textContent = remote
+    ? `${CLOUD.email()} 계정에 저장된 학습 자료가 있어요. 이 기기에는 로그인 없이 공부한 자료가 있어요. 둘 중 하나만 남아요.`
+    : `이 기기에서 로그인 없이 공부한 자료가 있어요. ${CLOUD.email()} 계정에 저장할까요?`;
+  $s('[data-choose=keep]').textContent = remote ? '이 기기 자료로 계정 자료 바꾸기' : '이 계정에 저장하기';
+  $s('[data-choose=account]').textContent = remote ? '계정 자료 불러오기 (이 기기 자료는 지움)' : '지우고 새로 시작하기';
+  // 계정에 자료가 있으면 '계정 자료 불러오기'를 먼저(추천) 보여 줘요
+  const keep = $s('[data-choose=keep]'), acc = $s('[data-choose=account]');
+  keep.className = remote ? '' : 'primary'; acc.className = remote ? 'primary' : '';
+  if (remote) acc.parentNode.insertBefore(acc, keep); else keep.parentNode.insertBefore(keep, acc);
+  return new Promise(ok => { chooseDone = ok; });
+}
+async function enterAccount() {
+  ensureUI(); pillText('계정 자료를 불러오는 중…');
+  const r = await CLOUD.profile.enter(chooseData);
+  if (r === 'cancel') { setup.hidden = true; status(); toast('로그인을 취소했어요'); return; }
+  location.reload();
+}
+async function logoutAccount() {
+  let ok = true;
+  const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('시간 초과')), ms))]);
+  try { await wait(flush(), 20000); } catch (e) { ok = false; }
+  try { if (!(await wait(CLOUD.profile.sync({ noApply: true }), 30000))) ok = false; } catch (e) { ok = false; }
+  const n = ls.get(K.queue, []).length + (ls.get(K.planQ, null) ? 1 : 0);
+  if ((!ok || n) && !confirm('인터넷 연결이 불안정해 아직 드라이브에 저장하지 못한 자료가 있어요.\n지금 로그아웃하면 저장하지 못한 자료는 지워져요.\n\n[취소]를 누르고 인터넷 연결 뒤 다시 로그아웃하는 것을 추천해요. 그래도 로그아웃할까요?')) return;
+  await CLOUD.profile.leave();
+  location.reload();
+}
+function pillText(t) { if (!pill) return; pill.className = ''; pill.innerHTML = '<i></i><span></span>'; pill.lastChild.textContent = t; pill.hidden = false; }
 function openSetup() { ensureUI(); panel(mode() === 'cloud' ? 'cloud' : 'server'); setup.hidden = false; }
 let loginPrompted = false;
 function loginNeeded() { status('login'); if (!loginPrompted && !ls.get(K.asked, 0)) { loginPrompted = true; openSetup(); } }
@@ -382,6 +431,7 @@ function status(s) {
   let text = '', cls = '';
   if (mode() === 'server' && !ownerUrl()) { text = '서버 연결 설정'; cls = 'err'; }
   else if (mode() === 'cloud' && !CLOUD.signedIn()) { text = n ? `구글 로그인하고 기록 ${n}개 저장` : '구글 로그인하고 기록 저장'; cls = 'err'; }
+  else if (mode() === 'cloud' && state === 'login') { text = '눌러서 구글 로그인 이어가기'; cls = 'err'; }
   else if (state === 'error') { text = mode() === 'cloud' ? '드라이브 저장 확인 필요' : '서버 연결 확인 필요'; cls = 'err'; }
   else if (state === 'offline' || !navigator.onLine) text = n ? `오프라인 · 보낼 기록 ${n}개` : '오프라인 · 기기에 저장 중';
   if (!text) { if (!toastTimer) pill.hidden = true; return; }
@@ -406,10 +456,17 @@ function decorateProfile() {
 }
 window.addEventListener('online', () => { status('online'); flushQuiet(); });
 window.addEventListener('offline', () => status('offline'));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) flushQuiet(); });
+let lastPull = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+  flushQuiet();
+  // 다시 띄우면 다른 기기(PC 등)에서 푼 기록 받기
+  if (mode() === 'cloud' && backend().ready() && Date.now() - lastPull > 15e3) { lastPull = Date.now(); readQuestions().then(local => local && refreshInBackground([], local)); }
+});
 document.addEventListener('DOMContentLoaded', () => {
   status();
   new MutationObserver(decorateProfile).observe(document.body, { childList: true, subtree: true });
+  if (CLOUD && CLOUD.profile.mismatch()) { enterAccount().catch(e => { lastError = e.message; status('error'); }); return; }  // 계정 전환이 중간에 끊긴 경우 이어서
   if (mode() === 'cloud' && !CLOUD.signedIn() && !ls.get(K.asked, 0)) { loginPrompted = true; openSetup(); }
 });
 
