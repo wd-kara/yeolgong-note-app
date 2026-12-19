@@ -56,3 +56,19 @@ jobs:
             --title "열공노트 ${{ steps.ver.outputs.name }} (빌드 ${{ steps.ver.outputs.code }})" \
             --notes "휴대폰에서 APK 파일을 받아 설치하세요. 이전 버전 위에 그대로 덮어 설치하면 기록이 유지됩니다." \
             --target "${{ github.sha }}"
+
+      # PC 웹: web/ 폴더를 공개 저장소 wd-kara/yeolgong-web 의 gh-pages 로 (Secrets PAGES_TOKEN 있을 때만)
+      - name: PC 웹 올리기
+        env:
+          TOKEN: ${{ secrets.PAGES_TOKEN }}
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          if [ -z "$TOKEN" ]; then echo "PAGES_TOKEN이 없어 건너뜀"; exit 0; fi
+          VER=$(node -p "require('./package.json').version")
+          rm -rf /tmp/site && cp -r web /tmp/site && touch /tmp/site/.nojekyll
+          cd /tmp/site
+          git init -q -b gh-pages
+          git config user.name "yeolgong-bot"; git config user.email "yeolgong-bot@users.noreply.github.com"
+          git add -A && git commit -qm "열공노트 PC 웹 $VER"
+          git push -f "https://x-access-token:${TOKEN}@github.com/wd-kara/yeolgong-web.git" gh-pages
+          echo "올림: https://wd-kara.github.io/yeolgong-web/ ($VER)"
