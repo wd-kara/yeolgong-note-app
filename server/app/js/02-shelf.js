@@ -43,7 +43,8 @@ const CatCovers = {
   async box() { try { return window.caches ? await caches.open(this.CACHE) : null; } catch (e) { return null; } },
   url(id) { return new URL('__catcover/' + encodeURIComponent(id), location.href).href; },
   async load(list) {
-    if (this.busy || this.off || !LIVE) return; this.busy = true;
+    if (this.off || !LIVE) return;
+    if (this.busy) { this.again = list; return; } this.busy = true;
     try {
       const need = (list || []).filter(c => c.cv && !c.cover && (this.mem.get(c.id) || {}).cv !== c.cv), box = await this.box(), miss = [];
       for (const c of need) {   // 기기에 저장해 둔 표지부터
@@ -57,8 +58,15 @@ const CatCovers = {
         this.paint();
       }
     } finally { this.busy = false; }
+    if (this.again) { const a = this.again; this.again = null; this.load(a); }
   },
-  paint() { const el = document.getElementById('find-list'); if (el && typeof V !== 'undefined' && V.findList) el.innerHTML = V.findList(); }
+  // 표지만 바꿔 끼워요 (목록 전체를 다시 그리면 스크롤·입력이 흔들려서)
+  paint() {
+    for (const el of document.querySelectorAll('#find-list .store-item[data-id]')) {
+      const c = (Catalog.list || []).find(x => x.id === el.dataset.id), src = this.get(c), cv = el.querySelector('.cover');
+      if (src && cv && !cv.classList.contains('img')) cv.outerHTML = coverHtml({ id: c.id, title: c.title }, 'sm', src);
+    }
+  }
 };
 const isLocalQ = q => !!q && q.bookId && q.bookId !== BUILTIN_BOOK;
 
@@ -348,14 +356,13 @@ const Catalog = {
       const r = await Api.call('getCatalog', { lite: true, fresh: !!fresh });
       this.list = r.books || [];
       store(CAT_KEY, this.list.map(({ cover, ...x }) => x));   // 표지 이미지는 빼고 저장 (작게)
-      CatCovers.load(this.list);
       if (r.pending && this.tries++ < 4) setTimeout(() => this.fetch().then(() => UI.render()), 3000); else if (!r.pending) this.tries = 0;
     }
     catch (e) { if (this.list && this.list.length) console.warn('[열공노트] 교재 목록 새로 받기 실패, 지난 목록 사용', e); else this.error = e.message || String(e); this.loading = false; return false; }
     this.loading = false; return true;
   },
   fresh: false,   // 이번 실행에서 서버 목록을 받았는지 (지난 목록만 보이는 중이면 false)
-  ensure() { if (!this.fresh && !this.loading) { this.fresh = true; if (this.list) CatCovers.load(this.list); setTimeout(() => this.fetch().then(() => UI.render()), 0); } },
+  ensure() { if (!this.fresh && !this.loading) { this.fresh = true; setTimeout(() => this.fetch().then(() => UI.render()), 0); } },
   async get(item, examId) {
     if (item.builtin) {
       if (!Shelf.book(BUILTIN_BOOK)) Shelf.data.books.unshift({ id: BUILTIN_BOOK, title: item.title || BUILTIN_TITLE, source: 'ygn', builtin: true, subjects: [...new Set((Shelf.bankServer || []).map(q => q.subject))], count: (Shelf.bankServer || []).length, examIds: [], updatedAt: Date.now() });

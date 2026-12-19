@@ -39,11 +39,7 @@ const SV = {
   findBody() {
     const C = Catalog;
     if (!C.error) C.ensure();   // 지난 목록을 먼저 보여 주고 뒤에서 새로 받기
-    const all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
-    const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
-    const cats = Object.keys(ObExam.CATS).filter(k => all.some(c => catOf(c) === k));
     return `<div class="find-search">${ic('search', 'tert')}<input class="input" id="find-q" type="search" placeholder="교재 · 시험 이름으로 찾기" value="${esc(UI.findQ || '')}" autocomplete="off"></div>
-      ${cats.length > 1 ? `<div class="chips scroll">${[['', '전체'], ...cats.map(k => [k, k])].map(([k, l]) => `<button class="chip ${cat === k ? 'on' : ''}" data-act="find-cat" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
       <div id="find-list">${this.findList()}</div>
       <div class="sec-head"><h3>공개 교재</h3><span class="caption tert">준비 중</span></div>
       <div class="card state"><b>다른 사용자가 공개한 교재</b><p class="body-s" style="margin-top:6px">내가 만든 교재를 공개하고, 다른 사람이 공개한 교재를 받아 볼 수 있게 할 예정이에요.</p></div>
@@ -52,14 +48,24 @@ const SV = {
       <p class="note">교재나 표지가 바뀌면 '업데이트'가 떠요. 받은 교재는 내 책장에 들어가요.</p>`;
   },
   // 검색 결과 부분만 (검색창은 그대로 두고 이 부분만 바꿔야 한글 입력이 안 끊겨요)
+  // V4.14.17: 분류(카테고리 › 시험) 칩 · 정렬 · 보기 크기(자세히/간단히) · 15권씩 나눠 보여 주기(스크롤하면 다음 15권)
   findList() {
-    const C = Catalog, all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
-    const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
-    const hit = all.filter(c => (!cat || catOf(c) === cat) && (!q || [c.title, c.exam, c.desc].join(' ').toLowerCase().includes(q)));
-    return `<div class="sec-head"><h3>열공노트 교재 <em>${hit.length}</em></h3><button class="btn ghost sm reload-btn" data-act="store-reload" ${C.loading ? 'disabled' : ''}>${ic('refresh')}${C.loading ? '불러오는 중' : '새로고침'}</button></div>
+    const C = Catalog, F = Find, all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '', ex = UI.findExam || '';
+    const cats = Object.keys(ObExam.CATS).filter(k => all.some(c => F.cat(c) === k));
+    const inCat = all.filter(c => !cat || F.cat(c) === cat), exams = [...new Set(inCat.map(F.exam).filter(Boolean))];
+    const hit = F.sort(inCat.filter(c => (!ex || F.exam(c) === ex) && (!q || [c.title, c.exam, c.desc].join(' ').toLowerCase().includes(q))));
+    const shown = hit.slice(0, UI.findN || F.PAGE), small = Store.prefs.findView === 'small';
+    CatCovers.load(shown);   // 보이는 교재의 표지만 받아요
+    const chip = (act, k, l, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(k)}">${esc(l)}</button>`;
+    return `${cats.length ? `<div class="chips scroll">${chip('find-cat', '', '전체', !cat)}${cats.map(k => chip('find-cat', k, k, cat === k)).join('')}</div>` : ''}
+      ${cat && exams.length > 1 ? `<div class="chips scroll" style="margin-top:6px">${chip('find-exam', '', '전체 시험', !ex)}${exams.map(k => chip('find-exam', k, k, ex === k)).join('')}</div>` : ''}
+      <div class="sec-head"><h3>열공노트 교재 <em>${hit.length}</em></h3><button class="btn ghost sm reload-btn" data-act="store-reload" ${C.loading ? 'disabled' : ''}>${ic('refresh')}${C.loading ? '불러오는 중' : '새로고침'}</button></div>
+      ${all.length ? `<div class="row-b find-tools"><select class="input sm" data-act-change="find-sort" aria-label="정렬">${Object.entries(F.SORTS).map(([k, l]) => `<option value="${k}" ${F.sortKey() === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <div class="seg mini">${[['big', '자세히'], ['small', '간단히']].map(([k, l]) => `<button data-act="find-view" data-v="${k}" class="${(small ? 'small' : 'big') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
       ${C.loading && !C.list ? '<p class="state">교재 목록을 불러오는 중…</p>' : ''}
       ${C.error ? `<div class="banner bad">${esc(C.error)}</div><button class="btn secondary l" data-act="store-reload" style="margin-top:8px;width:100%">다시 시도</button>` : ''}
-      ${hit.map(c => this.storeItem(c)).join('')}
+      <div class="${small ? 'store-small' : ''}">${shown.map(c => this.storeItem(c)).join('')}</div>
+      ${shown.length < hit.length ? `<button class="btn ghost l find-more" id="find-more" data-act="find-more" style="width:100%">더 보기 (${shown.length} / ${hit.length})</button>` : ''}
       ${C.list && !hit.length ? `<p class="state">${all.length ? '찾는 교재가 없어요.' : '아직 제공하는 교재가 없어요.'}</p>` : ''}`;
   },
   storeItem(c) {
@@ -67,7 +73,7 @@ const SV = {
     const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
     const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
     const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
-    return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', CatCovers.get(c) || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.pending ? '교재 정리 중…' : '문제 ' + Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+    return `<div class="card store-item" data-id="${esc(c.id)}">${coverHtml({ id, title: c.title }, 'sm', CatCovers.get(c) || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.pending ? '교재 정리 중…' : '문제 ' + Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
   },
   bookCard(b) {
     const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
@@ -242,7 +248,10 @@ Object.assign(ACT, {
   'imp-exam': v => { if (UI.imp) UI.imp.examId = v; UI.sheet = null; },
   'imp-exam-name': v => { if (v) ACT['imp-exam'](ObExam.ensure(v)); },
   'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; UI.sheet = null; },
-  'find-cat': v => { UI.findCat = v; },
+  'find-cat': v => { UI.findCat = v; UI.findExam = ''; UI.findN = 0; },
+  'find-exam': v => { UI.findExam = v; UI.findN = 0; },
+  'find-view': v => { Store.prefs.findView = v; Store.savePrefs(); },
+  'find-more': () => Find.more(),
   // 새로고침: 받던 목록은 그대로 보여 주고 새 목록이 오면 바꿔요 (실패하면 이전 목록 유지)
   'store-reload': () => { if (Catalog.loading) return; const had = !!(Catalog.list && Catalog.list.length); Catalog.error = ''; Catalog.fresh = true; const p = Catalog.fetch(true); UI.render(); p.then(ok => { if (had) UI.toast(ok ? '교재 목록을 새로 받았어요.' : '교재 목록을 새로 받지 못했어요.'); UI.render(); }); },
   'store-get': async v => {
@@ -269,6 +278,30 @@ Object.assign(ACT, {
   }
 });
 NO_RENDER.add('go'); NO_RENDER.add('go-desk'); NO_RENDER.add('go-shelf');
+CHANGE['find-sort'] = el => { Store.prefs.findSort = el.value; Store.savePrefs(); UI.findN = 0; Find.paint(); };
+/* 교재 찾기 목록 도우미: 분류·정렬·나눠 보여 주기 */
+const Find = {
+  PAGE: 15,
+  SORTS: { basic: '기본 순서', name: '이름순', many: '문제 많은 순', mine: '안 받은 교재 먼저' },
+  cat: c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c),
+  exam: c => String(c.exam || '').split(',')[0].trim() || '기타',
+  sortKey: () => Find.SORTS[Store.prefs.findSort] ? Store.prefs.findSort : 'basic',
+  sort(list) {
+    const k = this.sortKey(), have = c => !!Shelf.book(c.builtin ? BUILTIN_BOOK : c.id);
+    if (k === 'name') return list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title), 'ko', { numeric: true }));
+    if (k === 'many') return list.slice().sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0));
+    if (k === 'mine') return list.slice().sort((a, b) => have(a) - have(b));
+    return list;
+  },
+  paint() { const el = document.getElementById('find-list'); if (el) el.innerHTML = V.findList(); },
+  more() { UI.findN = (UI.findN || this.PAGE) + this.PAGE; this.paint(); },
+  // 목록 끝의 [더 보기]가 화면에 가까워지면 다음 15권 (스크롤 이벤트는 위로 안 올라와서 capture로 받아요)
+  onScroll() {
+    if (this.wait) return; this.wait = true;
+    requestAnimationFrame(() => { this.wait = false; const m = document.getElementById('find-more'); if (m && m.getBoundingClientRect().top < innerHeight + 300) this.more(); });
+  }
+};
+document.addEventListener('scroll', () => Find.onScroll(), { capture: true, passive: true });
 CHANGE['cover-file'] = async el => {
   const file = el.files && el.files[0], id = el.dataset.v; if (!file || !Shelf.book(id)) return;
   try { Covers.set(id, await Covers.fromFile(file), 'user'); UI.toast('표지를 바꿨어요'); }

@@ -365,3 +365,9 @@ body{word-break:keep-all}.toast{width:max-content;max-width:calc(100vw - 32px)}.
 .optx.ok{background:var(--color-feedback-correct-subtle);border-left:3px solid var(--color-feedback-correct)}
 .optx.bad{background:var(--color-feedback-wrong-subtle);border-left:3px solid var(--color-feedback-wrong)}
 details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color-text-tertiary);font-size:13px;cursor:pointer}details.optx>div{padding-bottom:10px}
+
+/* V4.14.17 교재 찾기: 정렬·보기 크기·간단히 보기 */
+.find-tools{gap:8px;margin:0 0 10px}.find-tools select{width:auto;min-width:0;flex:0 1 auto}
+.store-small .store-item{padding:8px 12px;margin-bottom:6px;gap:10px}.store-small .cover.sm{width:34px;height:46px}.store-small .cover.sm i,.store-small .cover.sm small{display:none}
+.store-small .clamp2{display:none}.store-small .store-item .grow>.caption:last-child{display:none}
+.find-more{margin:4px 0 12px}

@@ -1,6 +1,6 @@
 {
   "name": "yeolgong-note-app",
-  "version": "4.14.16",
+  "version": "4.14.17",
   "private": true,
   "description": "열공노트 문제은행 안드로이드 앱 (APK)",
   "scripts": {
