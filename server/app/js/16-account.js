@@ -235,9 +235,12 @@ Object.assign(ACT, {
   'coupon-use-ok': () => { const s = UI.sheet; Pass.use(s.id); UI.sheet = null; UI.toast(`플러스 ${Pass.d.coupons.find(c => c.id === s.id)?.days}일이 더해졌어요 · ${s.to}까지`); },
   'coupon-reg': () => { const err = Pass.register($('cp-code')?.value); UI.toast(err || '쿠폰을 등록했어요'); },
   'invite-share': async () => {
-    const text = Account.inviteText(), S = window.Capacitor?.Plugins?.AppShare;
+    const text = Account.inviteText(), C = window.Capacitor;
     // 앱: 휴대폰 기본 공유 창 (카톡 채팅방 바로가기 + 앱 목록) → 고른 채팅방·앱으로 바로 보내요
-    if (S) { try { if ((await S.share({ text, title: '친구 초대' })).ok) return; } catch (e) {} }
+    if (C?.isNativePlatform?.()) {
+      try { const S = C.Plugins?.AppShare || C.registerPlugin?.('AppShare'); if (S && (await S.share({ text, title: '친구 초대' })).ok) return; } catch (e) {}
+      try { const Sh = C.Plugins?.Share; if (Sh) { await Sh.share({ text, dialogTitle: '친구 초대' }); return; } } catch (e) { if (!/cancel/i.test(e?.message || '')) UI.toast('공유 창을 열지 못했어요'); return; }
+    }
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
     ACT['invite-copy']();
   },
