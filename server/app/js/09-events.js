@@ -61,9 +61,13 @@ const ACT = {
     catch (e) { UI.storeBusy = null; UI.toast(e.message || String(e)); UI.render(); }
   },
   'cf-sub': v => { const d = CardForm.draft(); toggleIn(d.subjects, v); CardForm.prune(d); },
-  'cf-range': (v, el) => { const d = CardForm.draft(), r = d.range || (d.range = {}), k = el.dataset.k; toggleIn(r[k] || (r[k] = []), v); CardForm.prune(d); },
-  'cf-range-more': v => { (UI.rangeOpen || (UI.rangeOpen = {}))[v] = true; },
-  'cf-range-clear': () => { CardForm.draft().range = {}; },
+  'cf-range': (v, el) => { const d = CardForm.draft(), r = d.range || (d.range = {}), k = el.dataset.k; toggleIn(r[k] || (r[k] = []), v); },
+  'cf-range-form': () => { UI.rangeForm = !UI.rangeForm; },
+  'cf-cat': v => { const d = CardForm.draft(), r = d.range || (d.range = {}); r.cat = catToggle(r.cat || [], v, catTree(Cards.base({ ...CardForm.preview(d), range: {} }))); },
+  'cf-cat-open': v => { const o = UI.catOpen || (UI.catOpen = {}); o[v] = !o[v]; },
+  'cf-mode': v => { CardForm.draft().mode = v; },
+  'cf-per': v => { CardForm.draft().perType = v; },
+  'cf-range-clear': () => { const d = CardForm.draft(); d.range = {}; d.subjects = []; },
   'cf-study': v => { CardForm.draft().study = v; },
   'cf-goal': v => { CardForm.draft().goal = +v; },
   'book-start': v => { UI.sheet = { type: 'bookStart', v }; },
@@ -165,6 +169,9 @@ const NO_RENDER = new Set(['tab', 'go', 'go-home', 'go-study', 'reload', 'card-n
 const CHANGE = {
   flag: el => { const x = V.ctx(); if (x) setFlag(x.q.id, el.checked); UI.render(); },
   'card-date': el => { const e = Shelf.exam(CardForm.draft().exam); if (e) { e.examDate = el.value; Shelf.save(); UI.render(); } },
+  'cf-days': el => { const n = Math.round(Number(el.value)); const d = CardForm.draft(); d.goalDate = n > 0 ? new Date(stamp(localDay()) + n * DAY).toISOString().slice(0, 10) : ''; UI.render(); },
+  'cf-gdate': el => { CardForm.draft().goalDate = el.value || ''; UI.render(); },
+  'cf-per-n': el => { const n = Math.round(Number(el.value)); CardForm.draft().perType = n > 0 ? n : 'all'; UI.render(); },
   'cf-wrong': el => { CardForm.draft().wrongOnly = el.checked; UI.render(); },
   // 교재별 초기화: 그 교재 문제 기록만 (기본 교재는 서버 기록, 그 밖의 교재는 이 기기 기록)
   'reset-book': el => { const b = Shelf.book(el.value); el.value = ''; if (b) UI.confirm(`'${b.title}' 기록을 초기화할까요?`, '이 교재 문제의 회독·정답·오답·연속 정답 기록을 지워요. 중요문제 표시와 학습카드는 남아요. 되돌릴 수 없어요.', '초기화',

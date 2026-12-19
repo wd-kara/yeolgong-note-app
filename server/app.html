@@ -388,6 +388,17 @@ details.optx{padding:0 14px}details.optx summary{padding:8px 0;color:var(--color
 .toc-g summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;cursor:pointer;list-style:none}.toc-g summary::-webkit-details-marker{display:none}
 .toc-m{padding:0 0 6px 12px;font-size:14px}.toc-m .toc-g{border:0}.toc-m summary{padding:7px 0}
 .toc-leaf{display:flex;justify-content:space-between;gap:8px;padding:7px 0}.toc-leaf.d0{padding:12px 0;border-bottom:1px solid var(--color-border-default)}.toc-leaf.d0:last-child{border-bottom:0}
+
+/* V4.14.18 학습카드 추가: 세부 범위 접기 칸 · 분류 나무 · 목표학습 칸 · 해설 토글 오른쪽 */
+.explain-bar{display:flex;justify-content:flex-end}
+.range-head{margin-top:8px}.range-box{border:1px solid var(--color-border-default);border-top:0;border-radius:0 0 12px 12px;margin-top:-8px;padding:12px 14px 10px;background:var(--color-bg-surface)}
+.cat-tree{display:flex;flex-direction:column;margin-bottom:6px}.cat-row{display:flex;align-items:center;gap:8px;min-height:40px}
+.cat-chk{width:22px;height:22px;flex:none;border-radius:6px;border:1.5px solid var(--color-border-strong,#B8BEC8);background:none;display:grid;place-items:center;font-weight:700;color:#fff;padding:0}
+.cat-chk.on{background:var(--color-brand-default);border-color:var(--color-brand-default)}.cat-chk.on svg{width:14px;height:14px}.cat-chk.part{border-color:var(--color-brand-default);color:var(--color-brand-default)}
+.cat-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8px 0;text-align:left;color:inherit;font:inherit;font-size:14px}
+.range-foot{border-top:1px solid var(--color-border-default);padding-top:10px;margin-top:8px}
+.goal-box{border-left:3px solid var(--color-brand-default);padding:2px 0 4px 12px;margin-top:12px}
+.goal-date,.goal-per{display:flex;align-items:center;gap:8px}.goal-date input[type=number],.goal-per input{width:90px}.goal-date input[type=date]{flex:1;min-width:0}
 /* ═══ V4.14 학습카드 개편 (홈 · 학습 탭 · 학습카드 추가 · 벼락치기 · 5분 취약유형 · 해설 2단) ═══
    디자인 다듬기는 Figma 작업 때 한 번에. 여기는 동작에 필요한 최소 모양이에요. */
 /* 글자 크기 (내 책상 > 화면): 화면 전체 비율로 키워요 */
@@ -593,7 +604,7 @@ textarea.input{font-family:inherit;padding:12px;line-height:1.55;min-height:96px
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.14.17',
+  version: 'V4.14.18',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   // V1.1.1과 같은 브라우저 저장 키를 사용해 같은 기기에서 위치와 기록이 이어집니다.
@@ -1317,7 +1328,9 @@ const Side = {
             order: 'ordered'(교재 순서)|'random'|'wrong'(오답률 높은 순), wrongOnly(오답 복습), study: 'quiz'|'reading',
             star, rank(내 마음대로 순서), createdAt, at(마지막 학습), round(회독), goal(목표 회독, 기본 3), seed(랜덤 순서) }
    진행 = Prog.state.sessions['card:'+id] (Side 세션) */
-const ORDERS = { ordered: '순서대로', random: '랜덤', wrong: '오답률 높은 순' };
+const ORDERS = { ordered: '순서대로', type: '유형별', random: '랜덤', weak: '취약도순' };
+const ORDER_LABEL = { ...ORDERS, wrong: '오답률 높은 순' };   // 예전 카드 표시용
+const MODES = { free: '자율학습', goal: '목표학습' };
 const STUDY = { quiz: '문제풀이', reading: '회독' };
 const SORTS = { recent: '최근 학습순', created: '생성순', custom: '내 마음대로' };
 // 같은 seed면 같은 순서 (랜덤 카드가 이어서 풀 때 순서가 바뀌지 않게)
@@ -1325,22 +1338,45 @@ function seeded(list, seed) {
   let t = seed >>> 0; const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
   const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
 }
-/* 세부 범위 (V4.14.16 복구): 카드.range = { year:[], large:[], middle:[], small:[], detail:[], topic:[] } — 비어 있으면 전체.
-   대분류 › 중분류 › 유형(소분류) 순으로 좁혀지고, 연도는 따로 걸려요. 새 기준을 더하려면 RANGE에 한 줄만 추가하면 돼요. */
+/* 세부 범위 (V4.14.18, 12/19 사용자와 정함): 카드.range = { cat: ['대분류›중분류›…'], year: ['2024'], exam: ['33'] } — 비어 있으면 전체.
+   - cat: 분류 나무(대 › 중 › 소 › 세분류, 교재마다 깊이가 달라요)에서 여러 칸을 체크. 위 칸을 체크하면 그 아래 전체.
+   - year(출제연도)·exam(출제회차): 여러 개 고르기. 서로 다른 기준끼리는 '그리고'로 걸러요.
+   - V4.14.16~17 카드의 large·middle·small·detail·topic 값도 그대로 읽어요. 새 기준은 RANGE에 한 줄 추가. */
+const CAT_LV = [q => q.categoryLarge, q => q.categoryMiddle, q => q.categorySmall, q => q.categoryDetail];
+const SEP = '›';
+const catPath = q => { const out = []; for (const f of CAT_LV) { const v = String(f(q) || '').trim(); if (!v || (v === '미분류' && out.length)) break; out.push(v); } return out.length ? out : [String(q.subject || '기타')]; };
 const RANGE = [
-  { k: 'year', label: '연도', of: q => q.year ? String(q.year) : '', unit: '년' },
-  { k: 'large', label: '대분류', of: q => q.categoryLarge || '' },
-  { k: 'middle', label: '중분류', of: q => q.categoryMiddle || '', parent: 'large' },
-  { k: 'small', label: '소분류', of: q => q.categorySmall || '', parent: 'middle' },
-  { k: 'detail', label: '세분류', of: q => q.categoryDetail || '', parent: 'small' },
-  { k: 'topic', label: '유형', of: q => q.topic || '', parent: 'detail' }
-];   // 교재에 없는 단계(값이 없는 열)는 고르기 창에서 건너뛰어요
+  { k: 'cat', label: '분류', test: (q, v) => { const p = catPath(q).join(SEP); return v.some(x => p === x || p.startsWith(x + SEP)); }, text: v => v.length > 2 ? `분류 ${v.length}개` : v.map(x => x.split(SEP).pop()).join('·') },
+  { k: 'year', label: '출제연도', of: q => q.year ? String(q.year) : '', text: v => v.length > 2 ? `연도 ${v.length}개` : v.map(x => x + '년').join('·') },
+  { k: 'exam', label: '출제회차', of: q => q.exam ? String(q.exam) : '', text: v => v.length > 2 ? `회차 ${v.length}개` : v.map(x => '제' + x + '회').join('·') },
+  // 예전 카드 호환 (고르기 창에는 안 나와요)
+  ...[['large', q => q.categoryLarge], ['middle', q => q.categoryMiddle], ['small', q => q.categorySmall], ['detail', q => q.categoryDetail], ['topic', q => q.topic]].map(([k, f]) => ({ k, label: k, old: true, of: q => String(f(q) || '') }))
+];
 const RANGE_BY = Object.fromEntries(RANGE.map(r => [r.k, r]));
-// 이 단계와 그 아래 단계(중분류 → 유형)는 빼고 거르기: 고르기 창에서 위 단계 칩이 사라지지 않게
-const rangeBelow = k => { const out = new Set([k]); for (const r of RANGE) if (r.parent && out.has(r.parent)) out.add(r.k); return out; };
-const inRange = (q, range, skip) => RANGE.every(r => (skip && skip.has(r.k)) || !(range?.[r.k] || []).length || range[r.k].includes(r.of(q)));
+const inRange = (q, range, skip) => RANGE.every(r => { const v = range?.[r.k]; return (skip && skip.has(r.k)) || !(v || []).length || (r.test ? r.test(q, v) : v.includes(r.of(q))); });
 const rangeCount = range => RANGE.reduce((a, r) => a + ((range && range[r.k]) || []).length, 0);
-const rangeText = range => RANGE.filter(r => (range?.[r.k] || []).length).map(r => { const v = range[r.k]; return v.length > 2 ? `${r.label} ${v.length}개` : v.map(x => x + (r.unit || '')).join('·'); }).join(' · ');
+const rangeText = range => RANGE.filter(r => (range?.[r.k] || []).length).map(r => r.text ? r.text(range[r.k]) : range[r.k].join('·')).join(' · ');
+/* 분류 나무: 문제 목록 → [{ path, name, n, kids }] */
+function catTree(qs) {
+  const root = { kids: new Map() };
+  for (const q of qs) { let p = root, path = []; for (const name of catPath(q)) { path.push(name); let n = p.kids.get(name); if (!n) { n = { path: path.join(SEP), name, n: 0, kids: new Map() }; p.kids.set(name, n); } n.n++; p = n; } }
+  const out = m => [...m.values()].map(n => ({ ...n, kids: out(n.kids) }));
+  return out(root.kids);
+}
+// 체크 토글: 위 칸이 체크돼 있으면 그 칸을 풀고 형제들을 대신 체크 (고른 칸만 빠지게). 형제가 다 체크되면 위 칸 하나로 합쳐요.
+function catToggle(sel, path, tree) {
+  const find = (list, p) => { for (const n of list) { if (n.path === p) return n; if (p.startsWith(n.path + SEP)) return find(n.kids, p); } return null; };
+  const anc = sel.find(x => path === x || path.startsWith(x + SEP));
+  let out = sel.slice();
+  if (anc) {
+    out = out.filter(x => x !== anc);
+    let cur = find(tree, anc);
+    while (cur && cur.path !== path) { const next = cur.kids.find(k => path === k.path || path.startsWith(k.path + SEP)); cur.kids.forEach(k => { if (k !== next) out.push(k.path); }); cur = next; }
+  } else out = out.filter(x => !x.startsWith(path + SEP)).concat(path);
+  const merge = list => { for (const n of list) { merge(n.kids); if (n.kids.length && n.kids.every(k => out.includes(k.path))) { out = out.filter(x => !x.startsWith(n.path + SEP)); if (!out.includes(n.path)) out.push(n.path); } } };
+  merge(tree);
+  return out;
+}
 const wrongRateOf = q => { const h = hist(q); return h.correct + h.wrong ? h.wrong / (h.correct + h.wrong) : h.legacy ? 1 : -1; };
 const Cards = {
   get list() { return Prog.state.cards; },
@@ -1364,9 +1400,21 @@ const Cards = {
     let qs = this.base(c);
     if (c.wrongOnly) qs = qs.filter(isWrong);
     if (c.order === 'random') return seeded(qs.sort(byBank), c.seed || 1);
-    if (c.order === 'wrong') return qs.sort((a, b) => wrongRateOf(b) - wrongRateOf(a) || hist(b).wrong - hist(a).wrong || byBank(a, b));
+    if (c.order === 'type' || c.order === 'weak') {
+      const gs = c.order === 'weak' ? Cram.order(Type.of(qs)) : Type.of(qs);   // 취약도순 = 최근 3번 오답률 높은 유형 → 기록 없는 유형 → 다 맞힌 유형
+      const per = c.mode === 'goal' && c.order === 'type' && Number(c.perType) > 0 ? Number(c.perType) : 0;
+      if (!per) return gs.flatMap(g => g.qs);
+      // 목표학습 · 유형별 N문항: 문제가 모자란 유형은 다음 유형에서 채워요
+      let short = 0; const out = [];
+      for (const g of gs) { const take = Math.min(g.qs.length, per + short); short = per + short - take; out.push(...g.qs.slice(0, take)); }
+      return out;
+    }
+    if (c.order === 'wrong') return qs.sort((a, b) => wrongRateOf(b) - wrongRateOf(a) || hist(b).wrong - hist(a).wrong || byBank(a, b));   // 예전 카드
     return qs.sort(byBank);
   },
+  goalOn: c => c.mode === 'goal',
+  // 목표일까지 남은 날 (목표학습만)
+  daysLeft(c) { if (!c.goalDate) return null; return Math.round((stamp(c.goalDate) - stamp(localDay())) / DAY); },
   // 카드 정답률·진도 (카드 범위 전체 기준)
   stats(c) {
     const qs = this.base(c), hs = qs.map(hist), co = hs.reduce((a, h) => a + h.correct, 0), w = hs.reduce((a, h) => a + h.wrong, 0), s = this.sess(c);
@@ -1392,7 +1440,7 @@ const Cards = {
     d = { ...d, examName: Shelf.exam(d.exam)?.name || d.examName || '' };
     const old = d.id && this.get(d.id);
     if (old) {
-      const scope = ['exam', 'books', 'subjects', 'range', 'order', 'wrongOnly', 'study'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
+      const scope = ['exam', 'books', 'subjects', 'range', 'order', 'wrongOnly', 'study', 'perType', 'mode'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
       Object.assign(old, d);
       if (scope) delete Prog.state.sessions[this.skey(old.id)];  // 범위·순서가 바뀌면 처음부터
       Prog.save(); return old;
@@ -1662,9 +1710,13 @@ const ACT = {
     catch (e) { UI.storeBusy = null; UI.toast(e.message || String(e)); UI.render(); }
   },
   'cf-sub': v => { const d = CardForm.draft(); toggleIn(d.subjects, v); CardForm.prune(d); },
-  'cf-range': (v, el) => { const d = CardForm.draft(), r = d.range || (d.range = {}), k = el.dataset.k; toggleIn(r[k] || (r[k] = []), v); CardForm.prune(d); },
-  'cf-range-more': v => { (UI.rangeOpen || (UI.rangeOpen = {}))[v] = true; },
-  'cf-range-clear': () => { CardForm.draft().range = {}; },
+  'cf-range': (v, el) => { const d = CardForm.draft(), r = d.range || (d.range = {}), k = el.dataset.k; toggleIn(r[k] || (r[k] = []), v); },
+  'cf-range-form': () => { UI.rangeForm = !UI.rangeForm; },
+  'cf-cat': v => { const d = CardForm.draft(), r = d.range || (d.range = {}); r.cat = catToggle(r.cat || [], v, catTree(Cards.base({ ...CardForm.preview(d), range: {} }))); },
+  'cf-cat-open': v => { const o = UI.catOpen || (UI.catOpen = {}); o[v] = !o[v]; },
+  'cf-mode': v => { CardForm.draft().mode = v; },
+  'cf-per': v => { CardForm.draft().perType = v; },
+  'cf-range-clear': () => { const d = CardForm.draft(); d.range = {}; d.subjects = []; },
   'cf-study': v => { CardForm.draft().study = v; },
   'cf-goal': v => { CardForm.draft().goal = +v; },
   'book-start': v => { UI.sheet = { type: 'bookStart', v }; },
@@ -1766,6 +1818,9 @@ const NO_RENDER = new Set(['tab', 'go', 'go-home', 'go-study', 'reload', 'card-n
 const CHANGE = {
   flag: el => { const x = V.ctx(); if (x) setFlag(x.q.id, el.checked); UI.render(); },
   'card-date': el => { const e = Shelf.exam(CardForm.draft().exam); if (e) { e.examDate = el.value; Shelf.save(); UI.render(); } },
+  'cf-days': el => { const n = Math.round(Number(el.value)); const d = CardForm.draft(); d.goalDate = n > 0 ? new Date(stamp(localDay()) + n * DAY).toISOString().slice(0, 10) : ''; UI.render(); },
+  'cf-gdate': el => { CardForm.draft().goalDate = el.value || ''; UI.render(); },
+  'cf-per-n': el => { const n = Math.round(Number(el.value)); CardForm.draft().perType = n > 0 ? n : 'all'; UI.render(); },
   'cf-wrong': el => { CardForm.draft().wrongOnly = el.checked; UI.render(); },
   // 교재별 초기화: 그 교재 문제 기록만 (기본 교재는 서버 기록, 그 밖의 교재는 이 기기 기록)
   'reset-book': el => { const b = Shelf.book(el.value); el.value = ''; if (b) UI.confirm(`'${b.title}' 기록을 초기화할까요?`, '이 교재 문제의 회독·정답·오답·연속 정답 기록을 지워요. 중요문제 표시와 학습카드는 남아요. 되돌릴 수 없어요.', '초기화',
@@ -1956,7 +2011,7 @@ const V = {
       <p class="hist">${histLine}</p>
       ${changed ? '<p class="note" style="margin:0 0 8px">선지 순서 변경 적용 · 문제 번호 및 채점 기준은 유지</p>' : ''}
       <p class="question">${String(q.number).padStart(2, '0')}. ${esc(q.question)}</p>${opts}${verdict}
-      ${reveal && blocks.length ? `<button class="btn ghost sm" data-act="explain-toggle" aria-expanded="${show}">${show ? '해설 다 닫아두기 −' : '해설 다 열어두기 ＋'}</button>` : ''}${expl}
+      ${reveal && blocks.length ? `<div class="explain-bar"><button class="btn ghost sm" data-act="explain-toggle" aria-expanded="${show}">${show ? '해설 다 닫아두기 −' : '해설 다 열어두기 ＋'}</button></div>` : ''}${expl}
       ${Rec.error && Rec.pending ? '<div class="banner bad">기록 저장을 완료하지 못했어요. 같은 기록을 다시 저장해요.<button data-act="rec-retry">저장 재시도</button></div>' : ''}
       <div class="card flag-card"><label class="toggle"><span><b>다시 풀기 · 집중 복습 대상</b><span class="caption tert">오답노트에 모여요</span></span><input type="checkbox" data-act-change="flag" ${getFlag(q.id) ? 'checked' : ''}></label><button class="link" data-act="list-add-one">${List.a.includes(q.id) ? '학습리스트에 담김' : '학습리스트에 담기'}</button></div>
       <p class="note">${reading ? '해설을 읽고 다음 문제로 넘어가면 회독에 반영돼요. 정오답은 집계하지 않아요.' : answered ? '' : "모르겠으면 '정답 보기'를 눌러요. 오답(미응답)으로 기록되고 정답과 해설이 바로 보여요."}</p>`,
@@ -2474,7 +2529,7 @@ V.study = function () {
       <div class="lc-top"><span class="tags">${cardTags(c)}</span>${re ? `<button class="icon-btn sm" data-act="card-move" data-v="${c.id}" data-d="-1" aria-label="위로" ${canUp ? '' : 'disabled'}>${ic('up')}</button><button class="icon-btn sm" data-act="card-move" data-v="${c.id}" data-d="1" aria-label="아래로" ${canDown ? '' : 'disabled'}>${ic('down')}</button>`
         : `<button class="icon-btn sm star ${c.star ? 'on' : ''}" data-act="card-star" data-v="${c.id}" aria-label="${c.star ? '별표 해제' : '맨 위에 고정'}">${ic('star', c.star ? 'fill' : '')}</button><button class="icon-btn sm" data-act="card-menu" data-v="${c.id}" aria-label="더보기">⋯</button>`}</div>
       <button class="lc-main" data-act="card-open" data-v="${c.id}" ${re ? 'disabled' : ''}><b class="title-m">${esc(Cards.title(c))}</b>
-        <span class="caption tert">${STUDY[c.study]} · ${ORDERS[c.order]}${c.wrongOnly ? ' · 오답 복습' : ''} · ${st.round}/${st.goal}회독 ${st.finished ? '완료' : `${st.pos} / ${st.total}`}</span></button>
+        <span class="caption tert">${STUDY[c.study]} · ${ORDER_LABEL[c.order] || ''}${c.wrongOnly ? ' · 오답 복습' : ''} · ${Cards.goalOn(c) ? `${st.round}/${st.goal}회독${Cards.daysLeft(c) !== null ? ' · 목표 D' + (Cards.daysLeft(c) >= 0 ? '-' + Cards.daysLeft(c) : '+' + -Cards.daysLeft(c)) : ''}` : st.round + '회독'} ${st.finished ? '완료' : `${st.pos} / ${st.total}`}</span></button>
       ${V.bar(pct(st.pos, st.total))}
       <div class="row-b lc-foot"><span class="body-s">${st.rate === null ? '<span class="tert">아직 푼 기록 없음</span>' : `정답률 <b class="${st.rate >= CFG.target ? 'ok-t' : 'bad-t'}">${st.rate}%</b> · 오답 ${st.wrongs}`}</span><span class="caption tert">${c.at ? '마지막 ' + whenText(c.at) : '새 카드'}</span></div>${re ? '' : cardActs(c)}</div>`;
   };
@@ -2492,41 +2547,74 @@ function whenText(t) {
 
 /* 학습카드 추가·설정: 기본 선택 없음. 시험·교재는 고르기 창으로. 시험일도 여기서 */
 const CardForm = {
-  blank: () => ({ id: null, exam: null, books: [], subjects: [], range: {}, order: null, study: null, wrongOnly: false, title: '', goal: 3 }),
+  blank: () => ({ id: null, exam: null, books: [], subjects: [], range: {}, order: null, study: null, wrongOnly: false, title: '', mode: 'free', goal: 3, goalDate: '', perType: 'all' }),
   draft() { return UI.card || (UI.card = this.blank()); },
-  edit(id) { const c = Cards.get(id); UI.card = c ? clone({ id: c.id, exam: c.exam, books: c.books, subjects: c.subjects, range: c.range || {}, order: c.order, study: c.study, wrongOnly: !!c.wrongOnly, title: c.title || '', goal: c.goal || 3 }) : this.blank(); },
+  edit(id) { const c = Cards.get(id); UI.card = c ? clone({ id: c.id, exam: c.exam, books: c.books, subjects: c.subjects, range: c.range || {}, order: ORDERS[c.order] ? c.order : c.order === 'wrong' ? 'weak' : null, study: c.study, wrongOnly: !!c.wrongOnly, title: c.title || '', mode: c.mode || 'free', goal: c.goal || 3, goalDate: c.goalDate || '', perType: c.perType || 'all' }) : this.blank(); },
   ready: d => !!(d.exam && d.order && d.study),
   missing(d) { return [!d.exam && '시험', !d.study && '학습 방식', !d.order && '출제 순서'].filter(Boolean); },
   // 미리 보기용 카드 (저장 전)
   preview(d) { return { ...d, books: d.books || [], subjects: d.subjects || [], range: d.range || {} }; },
-  // 고른 교재·과목·상위 분류에 없는 세부 범위 값은 빼요 (교재를 바꿨을 때 안 보이는 조건이 남지 않게)
+  // 고른 교재·과목에 없는 세부 범위 값은 빼요 (교재를 바꿨을 때 안 보이는 조건이 남지 않게)
   prune(d) {
     const r = d.range || (d.range = {}), pool = Cards.base({ ...this.preview(d), range: {} });
-    for (const x of RANGE) { if (!(r[x.k] || []).length) continue; const ok = new Set(pool.filter(q => inRange(q, r, rangeBelow(x.k))).map(x.of)); r[x.k] = r[x.k].filter(v => ok.has(v)); }
+    if ((r.cat || []).length) { const all = new Set(); const walk = l => l.forEach(n => { all.add(n.path); walk(n.kids); }); walk(catTree(pool)); r.cat = r.cat.filter(x => all.has(x)); }
+    for (const x of RANGE) if (x.of && (r[x.k] || []).length) { const ok = new Set(pool.map(x.of)); r[x.k] = r[x.k].filter(v => ok.has(v)); }
+  },
+  // 세부 범위 접기 칸 (② 교재 바로 아래): 과목 · 분류 나무(여러 칸 체크) · 출제연도 · 출제회차 · 고른 문제 수
+  rangeBox(d, subs) {
+    const r = d.range || (d.range = {}), open = !!UI.rangeForm, n = Cards.base(this.preview(d)).length;
+    const head = `<button class="pick-row range-head ${rangeCount(r) || (d.subjects || []).length ? 'on' : ''}" data-act="cf-range-form" aria-expanded="${open}"><span class="grow"><b>세부 범위 · ${rangeCount(r) || (d.subjects || []).length ? esc([(d.subjects || []).join('·'), rangeText(r)].filter(Boolean).join(' · ')) : '전체'}</b><span class="caption tert">문제 ${n.toLocaleString()}개${open ? '' : ' · 분류 · 출제연도 · 회차로 원하는 파트만'}</span></span>${ic(open ? 'up' : 'down', 'tert')}</button>`;
+    if (!open) return head;
+    const pool = Cards.base({ ...this.preview(d), range: {} }), sel = r.cat || [];
+    const inSel = p => sel.some(x => p === x || p.startsWith(x + SEP)), part = p => sel.some(x => x.startsWith(p + SEP));
+    const catOpen = UI.catOpen || (UI.catOpen = {});
+    const pool2 = pool.filter(q => inRange(q, r, new Set(['cat'])));   // 연도·회차를 고르면 분류 칸의 문제 수도 그만큼
+    const cnt = new Map(); for (const q of pool2) { const p = catPath(q); for (let i = 1; i <= p.length; i++) { const k = p.slice(0, i).join(SEP); cnt.set(k, (cnt.get(k) || 0) + 1); } }
+    const tree = (list, depth) => list.map(nd => { const on = inSel(nd.path), pt = !on && part(nd.path), kids = nd.kids.length, op = catOpen[nd.path];
+      return `<div class="cat-row" style="padding-left:${depth * 18}px"><button class="cat-chk ${on ? 'on' : pt ? 'part' : ''}" data-act="cf-cat" data-v="${esc(nd.path)}" aria-label="${esc(nd.name)} 선택">${on ? ic('check') : pt ? '−' : ''}</button><button class="cat-name" ${kids ? `data-act="cf-cat-open" data-v="${esc(nd.path)}"` : `data-act="cf-cat" data-v="${esc(nd.path)}"`}><span class="grow">${esc(nd.name)}</span><span class="caption tert">${(cnt.get(nd.path) || 0).toLocaleString()}</span>${kids ? ic(op ? 'up' : 'down', 'tert') : ''}</button></div>${kids && op ? tree(nd.kids, depth + 1) : ''}`; }).join('');
+    const chips = (x, fmt) => { const m = new Map(); for (const q of pool) if (inRange(q, r, new Set([x.k]))) { const v = x.of(q); if (v) m.set(v, (m.get(v) || 0) + 1); }
+      const vals = [...m.keys()].sort((a, b) => b.localeCompare(a, 'ko', { numeric: true })); if (vals.length < 2 && !(r[x.k] || []).length) return '';
+      return `<p class="field-label">${x.label}</p><div class="chips">${vals.map(v => `<button class="chip ${(r[x.k] || []).includes(v) ? 'on' : ''}" data-act="cf-range" data-k="${x.k}" data-v="${esc(v)}">${esc(fmt(v))} <span class="tert">${m.get(v)}</span></button>`).join('')}</div>`; };
+    const tr = catTree(pool);
+    return `${head}<div class="range-box">
+      ${subs.length > 1 ? `<p class="field-label">과목</p><div class="chips">${subs.map(s => `<button class="chip ${(d.subjects || []).includes(s) ? 'on' : ''}" data-act="cf-sub" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+      ${tr.length > 1 || (tr[0] && tr[0].kids.length) ? `<p class="field-label">분류 <span class="caption tert">여러 칸을 골라도 돼요</span></p><div class="cat-tree">${tree(tr, 0)}</div>` : ''}
+      ${chips(RANGE_BY.year, v => v + '년')}${chips(RANGE_BY.exam, v => '제' + v + '회')}
+      <div class="row-b range-foot"><b>선택한 문제 ${n.toLocaleString()}개</b><button class="btn ghost sm" data-act="cf-range-clear" ${rangeCount(r) || (d.subjects || []).length ? '' : 'disabled'}>전체로</button></div></div>`;
+  },
+  // 목표학습 펼침 칸: 목표 일정 · 목표 회독 수 · (유형별이면) 유형별 문항 수
+  goalBox(d) {
+    const days = d.goalDate ? Math.round((stamp(d.goalDate) - stamp(localDay())) / DAY) : '';
+    return `<div class="goal-box">
+      <p class="field-label">목표 일정</p><div class="row goal-date"><input class="input sm" type="number" min="1" inputmode="numeric" value="${days}" placeholder="100" data-act-change="cf-days" aria-label="목표 일수"><span>일</span><span class="tert">또는</span><input class="input sm" type="date" value="${esc(d.goalDate || '')}" data-act-change="cf-gdate" aria-label="목표 날짜"></div>
+      <p class="field-label">목표 회독 수</p><div class="chips">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<button class="chip ${(d.goal || 3) === n ? 'on' : ''}" data-act="cf-goal" data-v="${n}">${n}회독</button>`).join('')}</div>
+      ${d.order === 'type' ? `<p class="field-label">유형별 문항 수</p><div class="row goal-per"><button class="chip ${d.perType === 'all' || !d.perType ? 'on' : ''}" data-act="cf-per" data-v="all">전체</button><input class="input sm" type="number" min="1" inputmode="numeric" value="${Number(d.perType) > 0 ? d.perType : ''}" placeholder="문항 수" data-act-change="cf-per-n" aria-label="유형별 문항 수"><span>문항씩</span></div><p class="note">유형에 문제가 모자라면 다음 유형에서 채워요.</p>` : ''}
+    </div>`;
   },
   html(d) {
     const e = Shelf.exam(d.exam), pv = this.preview(d), bs = e ? Cards.books(pv) : [], subs = [...new Set(bs.flatMap(b => b.subjects))];
     const base = e ? Cards.base(pv) : [], wrongN = base.filter(isWrong).length;
-    let no = 0; const step = (n, t, body, opt) => `<section class="section form-step"><h3><span><span class="step-n">${++no}</span>${t}${opt ? ' <span class="caption tert">선택</span>' : ''}</span></h3>${body}</section>`;
+    let no = 0; const step = (t, body, opt) => `<section class="section form-step"><h3><span><span class="step-n">${++no}</span>${t}${opt ? ' <span class="caption tert">선택</span>' : ''}</span></h3>${body}</section>`;
     const chosen = (d.books || []).map(id => Shelf.book(id)).filter(Boolean);
-    return `${step(1, '시험', `<button class="pick-row ${e ? 'on' : ''}" data-act="sheet-open" data-v="cardExam"><span class="grow"><b>${e ? esc(e.name) : '시험을 골라 주세요'}</b>${e ? `<span class="caption tert">${Shelf.ddayText(e)}</span>` : ''}</span>${ic('chev', 'tert')}</button>
+    return `${step('시험', `<button class="pick-row ${e ? 'on' : ''}" data-act="sheet-open" data-v="cardExam"><span class="grow"><b>${e ? esc(e.name) : '시험을 골라 주세요'}</b>${e ? `<span class="caption tert">${Shelf.ddayText(e)}</span>` : ''}</span>${ic('chev', 'tert')}</button>
         ${e ? `<label class="row inline-date"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate || '')}" data-act-change="card-date"></label>` : ''}`)}
-      ${step(2, '교재', `<button class="pick-row ${chosen.length ? 'on' : ''}" data-act="sheet-open" data-v="cardBooks" ${e ? '' : 'disabled'}><span class="grow"><b>${chosen.length ? chosen.map(b => esc(b.title)).join(', ') : e ? '교재 고르기' : '시험을 먼저 골라 주세요'}</b>
-        <span class="caption tert">${chosen.length ? `${chosen.length}권 · 문제 ${base.length.toLocaleString()}` : e ? `고르지 않으면 이 시험 교재 전체 (${bs.length}권)` : ''}</span></span>${ic('chev', 'tert')}</button>`)}
-      ${subs.length > 1 ? step(3, '과목', `<div class="chips">${subs.map(s => `<button class="chip ${(d.subjects || []).includes(s) ? 'on' : ''}" data-act="cf-sub" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div><p class="note">고르지 않으면 전체 과목이에요.</p>`, true) : ''}
-      ${e ? step(0, '세부 범위', `<button class="pick-row ${rangeCount(d.range) ? 'on' : ''}" data-act="sheet-open" data-v="cardRange"><span class="grow"><b>${rangeCount(d.range) ? esc(rangeText(d.range)) : '전체 범위'}</b><span class="caption tert">${rangeCount(d.range) ? `문제 ${base.length.toLocaleString()}` : '연도 · 분류(대·중·소) · 유형으로 원하는 파트만 담기'}</span></span>${ic('chev', 'tert')}</button>`, true) : ''}
-      ${step(0, '학습 방식', `<div class="seg">${Object.entries(STUDY).map(([k, l]) => `<button data-act="cf-study" data-v="${k}" class="${d.study === k ? 'on' : ''}">${l}</button>`).join('')}</div><p class="note">회독은 정답·해설을 보며 읽고, 문제풀이는 직접 풀어 채점해요.</p>`)}
-      ${step(0, '출제 순서', `<div class="chips">${Object.entries(ORDERS).map(([k, l]) => `<button class="chip ${d.order === k ? 'on' : ''}" data-act="cf-order" data-v="${k}">${l}</button>`).join('')}</div>
+      ${step('교재', `<button class="pick-row ${chosen.length ? 'on' : ''}" data-act="sheet-open" data-v="cardBooks" ${e ? '' : 'disabled'}><span class="grow"><b>${chosen.length ? chosen.map(b => esc(b.title)).join(', ') : e ? '교재 고르기' : '시험을 먼저 골라 주세요'}</b>
+        <span class="caption tert">${chosen.length ? `${chosen.length}권` : e ? `고르지 않으면 이 시험 교재 전체 (${bs.length}권)` : ''}</span></span>${ic('chev', 'tert')}</button>
+        ${e && bs.length ? this.rangeBox(d, subs) : ''}`)}
+      ${step('학습 방식', `<div class="seg">${Object.entries(STUDY).map(([k, l]) => `<button data-act="cf-study" data-v="${k}" class="${d.study === k ? 'on' : ''}">${l}</button>`).join('')}</div><p class="note">회독은 정답·해설을 보며 읽고, 문제풀이는 직접 풀어 채점해요.</p>`)}
+      ${step('학습 목표', `<div class="seg">${Object.entries(MODES).map(([k, l]) => `<button data-act="cf-mode" data-v="${k}" class="${(d.mode || 'free') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <p class="field-label">출제 순서</p><div class="chips">${Object.entries(ORDERS).map(([k, l]) => `<button class="chip ${d.order === k ? 'on' : ''}" data-act="cf-order" data-v="${k}">${l}</button>`).join('')}</div>
+        ${d.order === 'weak' ? '<p class="note">최근 3번 오답률이 높은 유형부터, 아직 안 푼 유형, 다 맞힌 유형 순서예요.</p>' : ''}
+        ${d.mode === 'goal' ? this.goalBox(d) : ''}
         <label class="row toggle" style="margin-top:10px"><span><b>오답 복습</b><span class="caption tert">고른 교재에서 틀린 문제만${e ? ` · ${wrongN}문제` : ''}</span></span><input type="checkbox" data-act-change="cf-wrong" ${d.wrongOnly ? 'checked' : ''}></label>`)}
-      ${step(0, '목표 회독', `<div class="chips">${[1, 2, 3, 5, 10].map(n => `<button class="chip ${(d.goal || 3) === n ? 'on' : ''}" data-act="cf-goal" data-v="${n}">${n}회독</button>`).join('')}</div>`, true)}
-      ${step(0, '카드 이름', `<input class="input" id="cf-title" value="${esc(d.title)}" placeholder="${esc(e ? Cards.autoTitle(pv) : '비우면 자동으로 지어요')}" autocomplete="off">`, true)}`;
+      ${step('카드 이름', `<input class="input" id="cf-title" value="${esc(d.title)}" placeholder="${esc(e ? Cards.autoTitle(pv) : '비우면 자동으로 지어요')}" autocomplete="off">`, true)}`;
   },
   save() {
     const d = this.draft(); d.title = ($('cf-title')?.value || d.title || '').trim();
     if (!this.ready(d)) { UI.toast(this.missing(d).join('·') + '을(를) 골라 주세요'); return null; }
     for (const id of d.books) Shelf.linkBook(id, d.exam, true);  // 다른 시험의 책장 교재를 골랐으면 이 시험에도 연결
     Shelf.data.current = d.exam; Shelf.save();
-    const c = Cards.save({ ...(d.id ? { id: d.id } : {}), exam: d.exam, books: [...d.books], subjects: [...d.subjects], range: clone(d.range || {}), order: d.order, study: d.study, wrongOnly: d.wrongOnly, title: d.title, goal: d.goal || 3 });
+    const c = Cards.save({ ...(d.id ? { id: d.id } : {}), exam: d.exam, books: [...d.books], subjects: [...d.subjects], range: clone(d.range || {}), order: d.order, study: d.study, wrongOnly: d.wrongOnly, title: d.title, mode: d.mode || 'free', goal: d.goal || 3, goalDate: d.mode === 'goal' ? d.goalDate || '' : '', perType: d.mode === 'goal' && d.order === 'type' ? d.perType || 'all' : 'all' });
     UI.card = null; return c;
   }
 };
@@ -2571,28 +2659,6 @@ Object.assign(SHEETS, {
       <button class="pick-row add" data-act="sheet-open" data-v="addbook">${ic('plus')} 교재 추가 (열공노트 · 구글 시트 · 휴대폰 파일)</button></div>
       <div class="sheet-foot"><button class="btn primary l" data-act="sheet-close">${d.books.length ? d.books.length + '권 고르기 완료' : '완료'}</button></div>`;
   },
-  // 세부 범위: 연도 / 대분류 › 중분류 › 유형. 칩마다 문제 수. 하위 단계는 위에서 고른 것 안에서만 보여요.
-  cardRange() {
-    const d = CardForm.draft(); if (!Shelf.exam(d.exam)) return '';
-    const r = d.range || (d.range = {}), pool = Cards.base({ ...CardForm.preview(d), range: {} }), open = UI.rangeOpen || (UI.rangeOpen = {});
-    // 이 교재에 값이 있는 단계만 (교재마다 분류 깊이가 달라요). 위 단계 = 바로 앞의 '있는' 분류 단계
-    const has = new Set(RANGE.filter(x => pool.some(q => x.of(q) && x.of(q) !== '미분류')).map(x => x.k));
-    const up = x => { let p = x.parent; while (p && !has.has(p)) p = RANGE_BY[p].parent; return p; };
-    const sec = x => {
-      if (!has.has(x.k)) return '';
-      const pk = up(x);
-      if (pk && !(r[pk] || []).length) return `<p class="field-label">${x.label}</p><p class="note" style="margin:0 0 12px">${RANGE_BY[pk].label}를 먼저 고르면 그 안의 ${x.label}을 고를 수 있어요.</p>`;
-      const m = new Map(); for (const q of pool) if (inRange(q, r, rangeBelow(x.k))) { const v = x.of(q); if (v) m.set(v, (m.get(v) || 0) + 1); }
-      const vals = [...m.keys()].sort((a, b) => x.k === 'year' ? b.localeCompare(a, 'ko', { numeric: true }) : 0), sel = r[x.k] || [];
-      if (!vals.length) return '';
-      const many = vals.length > 12 && !open[x.k], shown = many ? vals.filter((v, i) => i < 12 || sel.includes(v)) : vals;
-      return `<p class="field-label">${x.label}${sel.length ? ` <span class="caption brand-t">${sel.length}개</span>` : ''}</p><div class="chips" style="margin-bottom:12px">${shown.map(v => `<button class="chip ${sel.includes(v) ? 'on' : ''}" data-act="cf-range" data-k="${x.k}" data-v="${esc(v)}">${esc(v + (x.unit || ''))} <span class="tert">${m.get(v)}</span></button>`).join('')}${many ? `<button class="chip" data-act="cf-range-more" data-v="${x.k}">+ ${vals.length - shown.length}개 더</button>` : ''}</div>`;
-    };
-    const n = Cards.base(CardForm.preview(d)).length;
-    return `<div class="sheet-head"><h2>세부 범위</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
-      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">원하는 파트·연도만 담아요. 고르지 않은 항목은 전체예요.</p>${RANGE.map(sec).join('') || '<p class="state">이 교재에는 나눌 분류가 없어요.</p>'}</div>
-      <div class="sheet-foot"><button class="btn secondary l" data-act="cf-range-clear" ${rangeCount(r) ? '' : 'disabled'}>전체로</button><button class="btn primary l" style="flex:2" data-act="sheet-close">문제 ${n.toLocaleString()}개 담기</button></div>`;
-  },
   cardMenu() {
     const c = Cards.get(UI.sheet.v); if (!c) return '';
     if (UI.sheet.rename) return `<div class="sheet-head"><h2>카드 이름</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
@@ -2620,7 +2686,7 @@ V.cardDone = function () {
   return { focus: true, html: `${this.top(esc(c ? Cards.title(c) : s.label) + ' · ' + (c?.round || 1) + '회독 완료', { back: 'side-close', sync: false })}
     <div class="card score">${reading ? `<p class="display">${st.reads}<small> / ${st.n}</small></p><p class="muted">회독 완료</p>` : `<p class="display">${st.rate}<small>%</small></p><span class="badge ${st.rate >= CFG.target ? 'ok' : ''}">${st.rate >= CFG.target ? `목표 ${CFG.target}% 달성` : `목표 ${CFG.target}%까지 ${CFG.target - st.rate}%p`}</span>
     <div class="tiles" style="margin-top:16px"><div class="tile correct"><b>${st.correct}</b><span>정답</span></div><div class="tile wrong"><b>${st.wrong}</b><span>오답</span></div><div class="tile"><b>${st.unanswered}</b><span>미응답</span></div></div>`}</div>
-    ${c && (c.round || 1) >= (c.goal || 3) ? `<p class="banner ok-banner">목표 ${c.goal || 3}회독을 달성했어요! 계속 회독해도 돼요.</p>` : c ? `<p class="note" style="text-align:center">목표 ${c.goal || 3}회독까지 ${(c.goal || 3) - (c.round || 1)}회독 남았어요</p>` : ''}
+    ${c && Cards.goalOn(c) && (c.round || 1) >= (c.goal || 3) ? `<p class="banner ok-banner">목표 ${c.goal || 3}회독을 달성했어요! 계속 회독해도 돼요.</p>` : c && Cards.goalOn(c) ? `<p class="note" style="text-align:center">목표 ${c.goal || 3}회독까지 ${(c.goal || 3) - (c.round || 1)}회독 남았어요</p>` : ''}
     ${!reading && st.wrongQs.length ? `<section class="section">${this.retryCards()}</section>` : ''}`,
     cta: `${!reading && st.wrongQs.length ? `<button class="btn secondary l prev" data-act="side-retry">틀린 ${st.wrongQs.length}문제 다시</button>` : `<button class="btn secondary l prev" data-act="side-close">닫기</button>`}<button class="btn primary l" data-act="card-next-round" data-v="${s.cardId}">다음 회독 시작</button>` };
 };

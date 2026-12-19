@@ -70,7 +70,7 @@ const V = {
       <p class="hist">${histLine}</p>
       ${changed ? '<p class="note" style="margin:0 0 8px">선지 순서 변경 적용 · 문제 번호 및 채점 기준은 유지</p>' : ''}
       <p class="question">${String(q.number).padStart(2, '0')}. ${esc(q.question)}</p>${opts}${verdict}
-      ${reveal && blocks.length ? `<button class="btn ghost sm" data-act="explain-toggle" aria-expanded="${show}">${show ? '해설 다 닫아두기 −' : '해설 다 열어두기 ＋'}</button>` : ''}${expl}
+      ${reveal && blocks.length ? `<div class="explain-bar"><button class="btn ghost sm" data-act="explain-toggle" aria-expanded="${show}">${show ? '해설 다 닫아두기 −' : '해설 다 열어두기 ＋'}</button></div>` : ''}${expl}
       ${Rec.error && Rec.pending ? '<div class="banner bad">기록 저장을 완료하지 못했어요. 같은 기록을 다시 저장해요.<button data-act="rec-retry">저장 재시도</button></div>' : ''}
       <div class="card flag-card"><label class="toggle"><span><b>다시 풀기 · 집중 복습 대상</b><span class="caption tert">오답노트에 모여요</span></span><input type="checkbox" data-act-change="flag" ${getFlag(q.id) ? 'checked' : ''}></label><button class="link" data-act="list-add-one">${List.a.includes(q.id) ? '학습리스트에 담김' : '학습리스트에 담기'}</button></div>
       <p class="note">${reading ? '해설을 읽고 다음 문제로 넘어가면 회독에 반영돼요. 정오답은 집계하지 않아요.' : answered ? '' : "모르겠으면 '정답 보기'를 눌러요. 오답(미응답)으로 기록되고 정답과 해설이 바로 보여요."}</p>`,

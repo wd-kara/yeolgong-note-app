@@ -4,7 +4,9 @@
             order: 'ordered'(교재 순서)|'random'|'wrong'(오답률 높은 순), wrongOnly(오답 복습), study: 'quiz'|'reading',
             star, rank(내 마음대로 순서), createdAt, at(마지막 학습), round(회독), goal(목표 회독, 기본 3), seed(랜덤 순서) }
    진행 = Prog.state.sessions['card:'+id] (Side 세션) */
-const ORDERS = { ordered: '순서대로', random: '랜덤', wrong: '오답률 높은 순' };
+const ORDERS = { ordered: '순서대로', type: '유형별', random: '랜덤', weak: '취약도순' };
+const ORDER_LABEL = { ...ORDERS, wrong: '오답률 높은 순' };   // 예전 카드 표시용
+const MODES = { free: '자율학습', goal: '목표학습' };
 const STUDY = { quiz: '문제풀이', reading: '회독' };
 const SORTS = { recent: '최근 학습순', created: '생성순', custom: '내 마음대로' };
 // 같은 seed면 같은 순서 (랜덤 카드가 이어서 풀 때 순서가 바뀌지 않게)
@@ -12,22 +14,45 @@ function seeded(list, seed) {
   let t = seed >>> 0; const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
   const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
 }
-/* 세부 범위 (V4.14.16 복구): 카드.range = { year:[], large:[], middle:[], small:[], detail:[], topic:[] } — 비어 있으면 전체.
-   대분류 › 중분류 › 유형(소분류) 순으로 좁혀지고, 연도는 따로 걸려요. 새 기준을 더하려면 RANGE에 한 줄만 추가하면 돼요. */
+/* 세부 범위 (V4.14.18, 12/19 사용자와 정함): 카드.range = { cat: ['대분류›중분류›…'], year: ['2024'], exam: ['33'] } — 비어 있으면 전체.
+   - cat: 분류 나무(대 › 중 › 소 › 세분류, 교재마다 깊이가 달라요)에서 여러 칸을 체크. 위 칸을 체크하면 그 아래 전체.
+   - year(출제연도)·exam(출제회차): 여러 개 고르기. 서로 다른 기준끼리는 '그리고'로 걸러요.
+   - V4.14.16~17 카드의 large·middle·small·detail·topic 값도 그대로 읽어요. 새 기준은 RANGE에 한 줄 추가. */
+const CAT_LV = [q => q.categoryLarge, q => q.categoryMiddle, q => q.categorySmall, q => q.categoryDetail];
+const SEP = '›';
+const catPath = q => { const out = []; for (const f of CAT_LV) { const v = String(f(q) || '').trim(); if (!v || (v === '미분류' && out.length)) break; out.push(v); } return out.length ? out : [String(q.subject || '기타')]; };
 const RANGE = [
-  { k: 'year', label: '연도', of: q => q.year ? String(q.year) : '', unit: '년' },
-  { k: 'large', label: '대분류', of: q => q.categoryLarge || '' },
-  { k: 'middle', label: '중분류', of: q => q.categoryMiddle || '', parent: 'large' },
-  { k: 'small', label: '소분류', of: q => q.categorySmall || '', parent: 'middle' },
-  { k: 'detail', label: '세분류', of: q => q.categoryDetail || '', parent: 'small' },
-  { k: 'topic', label: '유형', of: q => q.topic || '', parent: 'detail' }
-];   // 교재에 없는 단계(값이 없는 열)는 고르기 창에서 건너뛰어요
+  { k: 'cat', label: '분류', test: (q, v) => { const p = catPath(q).join(SEP); return v.some(x => p === x || p.startsWith(x + SEP)); }, text: v => v.length > 2 ? `분류 ${v.length}개` : v.map(x => x.split(SEP).pop()).join('·') },
+  { k: 'year', label: '출제연도', of: q => q.year ? String(q.year) : '', text: v => v.length > 2 ? `연도 ${v.length}개` : v.map(x => x + '년').join('·') },
+  { k: 'exam', label: '출제회차', of: q => q.exam ? String(q.exam) : '', text: v => v.length > 2 ? `회차 ${v.length}개` : v.map(x => '제' + x + '회').join('·') },
+  // 예전 카드 호환 (고르기 창에는 안 나와요)
+  ...[['large', q => q.categoryLarge], ['middle', q => q.categoryMiddle], ['small', q => q.categorySmall], ['detail', q => q.categoryDetail], ['topic', q => q.topic]].map(([k, f]) => ({ k, label: k, old: true, of: q => String(f(q) || '') }))
+];
 const RANGE_BY = Object.fromEntries(RANGE.map(r => [r.k, r]));
-// 이 단계와 그 아래 단계(중분류 → 유형)는 빼고 거르기: 고르기 창에서 위 단계 칩이 사라지지 않게
-const rangeBelow = k => { const out = new Set([k]); for (const r of RANGE) if (r.parent && out.has(r.parent)) out.add(r.k); return out; };
-const inRange = (q, range, skip) => RANGE.every(r => (skip && skip.has(r.k)) || !(range?.[r.k] || []).length || range[r.k].includes(r.of(q)));
+const inRange = (q, range, skip) => RANGE.every(r => { const v = range?.[r.k]; return (skip && skip.has(r.k)) || !(v || []).length || (r.test ? r.test(q, v) : v.includes(r.of(q))); });
 const rangeCount = range => RANGE.reduce((a, r) => a + ((range && range[r.k]) || []).length, 0);
-const rangeText = range => RANGE.filter(r => (range?.[r.k] || []).length).map(r => { const v = range[r.k]; return v.length > 2 ? `${r.label} ${v.length}개` : v.map(x => x + (r.unit || '')).join('·'); }).join(' · ');
+const rangeText = range => RANGE.filter(r => (range?.[r.k] || []).length).map(r => r.text ? r.text(range[r.k]) : range[r.k].join('·')).join(' · ');
+/* 분류 나무: 문제 목록 → [{ path, name, n, kids }] */
+function catTree(qs) {
+  const root = { kids: new Map() };
+  for (const q of qs) { let p = root, path = []; for (const name of catPath(q)) { path.push(name); let n = p.kids.get(name); if (!n) { n = { path: path.join(SEP), name, n: 0, kids: new Map() }; p.kids.set(name, n); } n.n++; p = n; } }
+  const out = m => [...m.values()].map(n => ({ ...n, kids: out(n.kids) }));
+  return out(root.kids);
+}
+// 체크 토글: 위 칸이 체크돼 있으면 그 칸을 풀고 형제들을 대신 체크 (고른 칸만 빠지게). 형제가 다 체크되면 위 칸 하나로 합쳐요.
+function catToggle(sel, path, tree) {
+  const find = (list, p) => { for (const n of list) { if (n.path === p) return n; if (p.startsWith(n.path + SEP)) return find(n.kids, p); } return null; };
+  const anc = sel.find(x => path === x || path.startsWith(x + SEP));
+  let out = sel.slice();
+  if (anc) {
+    out = out.filter(x => x !== anc);
+    let cur = find(tree, anc);
+    while (cur && cur.path !== path) { const next = cur.kids.find(k => path === k.path || path.startsWith(k.path + SEP)); cur.kids.forEach(k => { if (k !== next) out.push(k.path); }); cur = next; }
+  } else out = out.filter(x => !x.startsWith(path + SEP)).concat(path);
+  const merge = list => { for (const n of list) { merge(n.kids); if (n.kids.length && n.kids.every(k => out.includes(k.path))) { out = out.filter(x => !x.startsWith(n.path + SEP)); if (!out.includes(n.path)) out.push(n.path); } } };
+  merge(tree);
+  return out;
+}
 const wrongRateOf = q => { const h = hist(q); return h.correct + h.wrong ? h.wrong / (h.correct + h.wrong) : h.legacy ? 1 : -1; };
 const Cards = {
   get list() { return Prog.state.cards; },
@@ -51,9 +76,21 @@ const Cards = {
     let qs = this.base(c);
     if (c.wrongOnly) qs = qs.filter(isWrong);
     if (c.order === 'random') return seeded(qs.sort(byBank), c.seed || 1);
-    if (c.order === 'wrong') return qs.sort((a, b) => wrongRateOf(b) - wrongRateOf(a) || hist(b).wrong - hist(a).wrong || byBank(a, b));
+    if (c.order === 'type' || c.order === 'weak') {
+      const gs = c.order === 'weak' ? Cram.order(Type.of(qs)) : Type.of(qs);   // 취약도순 = 최근 3번 오답률 높은 유형 → 기록 없는 유형 → 다 맞힌 유형
+      const per = c.mode === 'goal' && c.order === 'type' && Number(c.perType) > 0 ? Number(c.perType) : 0;
+      if (!per) return gs.flatMap(g => g.qs);
+      // 목표학습 · 유형별 N문항: 문제가 모자란 유형은 다음 유형에서 채워요
+      let short = 0; const out = [];
+      for (const g of gs) { const take = Math.min(g.qs.length, per + short); short = per + short - take; out.push(...g.qs.slice(0, take)); }
+      return out;
+    }
+    if (c.order === 'wrong') return qs.sort((a, b) => wrongRateOf(b) - wrongRateOf(a) || hist(b).wrong - hist(a).wrong || byBank(a, b));   // 예전 카드
     return qs.sort(byBank);
   },
+  goalOn: c => c.mode === 'goal',
+  // 목표일까지 남은 날 (목표학습만)
+  daysLeft(c) { if (!c.goalDate) return null; return Math.round((stamp(c.goalDate) - stamp(localDay())) / DAY); },
   // 카드 정답률·진도 (카드 범위 전체 기준)
   stats(c) {
     const qs = this.base(c), hs = qs.map(hist), co = hs.reduce((a, h) => a + h.correct, 0), w = hs.reduce((a, h) => a + h.wrong, 0), s = this.sess(c);
@@ -79,7 +116,7 @@ const Cards = {
     d = { ...d, examName: Shelf.exam(d.exam)?.name || d.examName || '' };
     const old = d.id && this.get(d.id);
     if (old) {
-      const scope = ['exam', 'books', 'subjects', 'range', 'order', 'wrongOnly', 'study'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
+      const scope = ['exam', 'books', 'subjects', 'range', 'order', 'wrongOnly', 'study', 'perType', 'mode'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
       Object.assign(old, d);
       if (scope) delete Prog.state.sessions[this.skey(old.id)];  // 범위·순서가 바뀌면 처음부터
       Prog.save(); return old;
