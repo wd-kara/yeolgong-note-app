@@ -94,7 +94,7 @@ Object.assign(SHEETS, {
   },
   cardBooks() {
     const d = CardForm.draft(), e = Shelf.exam(d.exam); if (!e) return '';
-    if (!Catalog.list && !Catalog.loading && !Catalog.error) setTimeout(() => Catalog.fetch().then(() => UI.render()), 0);
+    if (!Catalog.error) Catalog.ensure();
     const mine = Shelf.booksOf(e.id), others = Shelf.data.books.filter(b => !b.examIds.includes(e.id)), rec = ObExam.books(e.name).filter(b => !Shelf.book(b.builtin ? BUILTIN_BOOK : b.id));
     const row = b => `<button class="pick-row ${d.books.includes(b.id) ? 'on' : ''}" data-act="cf-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b.source)}</button>`;
     return `<div class="sheet-head"><h2>교재 고르기</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>

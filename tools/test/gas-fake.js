@@ -31,7 +31,7 @@ const props = {}, cache = {};
 const fetches = [];
 const G = {
   MimeType: { GOOGLE_SHEETS: SHEET },
-  DriveApp: { getFolderById: id => { if (!items[id] || !items[id].folder) throw Error('nf'); return folderObj(items[id]); }, getRootFolder: () => folderObj(items.root), createFolder: n => folderObj(folder('new' + clock, n, 'root')) },
+  DriveApp: { getFileById: id => { if (!items[id]) throw Error('nf'); return fileObj(items[id]); }, getFolderById: id => { if (!items[id] || !items[id].folder) throw Error('nf'); return folderObj(items[id]); }, getRootFolder: () => folderObj(items.root), createFolder: n => folderObj(folder('new' + clock, n, 'root')) },
   SpreadsheetApp: { openById: id => { const x = items[id]; if (!x || x.mime !== SHEET) throw Error('no access'); return ssObj(x); }, flush() {} },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
@@ -46,7 +46,7 @@ const G = {
 };
 module.exports = {
   DB_ID, fetches,
-  load(code) { return new Function(...Object.keys(G), code + '\nreturn { getCatalogV4, getBookV4, folderBooks_, setupBooksFolder };')(...Object.values(G)); },
+  load(code) { return new Function(...Object.keys(G), code + '\nreturn { getCatalogV4, getCoversV4, getBookV4, folderBooks_, setupBooksFolder };')(...Object.values(G)); },
   touch(id) { items[id].updated = clock++; },
   decode: d => Buffer.from(String(d).split(',')[1] || '', 'base64').toString()
 };

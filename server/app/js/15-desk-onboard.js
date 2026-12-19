@@ -48,7 +48,7 @@ const Onboard = {
     }
     if (this.step === 2 && !load(ONBOARD_KEY, false) && UI.view !== 'home') { UI.sheet = null; UI.view = 'home'; UI.p = {}; } },
   view() {
-    if (!Catalog.list && !Catalog.loading && !Catalog.error) setTimeout(() => Catalog.fetch().then(() => UI.render()), 0);  // 시험 목록에 열공노트 교재 시험도 보이게
+    if (!Catalog.error) Catalog.ensure();  // 시험 목록에 열공노트 교재 시험도 보이게
     const s = this.step, dots = `<div class="ob-dots">${['시험 고르기', '학습카드 추가', '교재 추가'].map((l, i) => `<span class="${i < s ? 'done' : i === s ? 'on' : ''}"><i>${i < s ? '✓' : i + 1}</i>${l}</span>`).join('')}</div>`;
     let body, cta;
     if (s === 0 && !this.pick().who) {

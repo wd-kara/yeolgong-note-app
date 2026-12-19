@@ -579,7 +579,7 @@ textarea.input{font-family:inherit;padding:12px;line-height:1.55;min-height:96px
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.14.15',
+  version: 'V4.14.16',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   // V1.1.1과 같은 브라우저 저장 키를 사용해 같은 기기에서 위치와 기록이 이어집니다.
@@ -783,6 +783,30 @@ const Covers = {
     } finally { URL.revokeObjectURL(url); }
   }
 };
+/* 열공노트 교재 찾기 목록의 표지 (받기 전 미리보기). { id: { cv, src } } — 메모리 + Cache Storage(yg-cat-covers). */
+const CatCovers = {
+  mem: new Map(), busy: false, off: false, CACHE: 'yg-cat-covers',
+  get(c) { const h = c && this.mem.get(c.id); return c && c.cover || (h && h.cv === c.cv ? h.src : ''); },
+  async box() { try { return window.caches ? await caches.open(this.CACHE) : null; } catch (e) { return null; } },
+  url(id) { return new URL('__catcover/' + encodeURIComponent(id), location.href).href; },
+  async load(list) {
+    if (this.busy || this.off || !LIVE) return; this.busy = true;
+    try {
+      const need = (list || []).filter(c => c.cv && !c.cover && (this.mem.get(c.id) || {}).cv !== c.cv), box = await this.box(), miss = [];
+      for (const c of need) {   // 기기에 저장해 둔 표지부터
+        let hit = null; try { const r = box && await box.match(this.url(c.id)); hit = r && await r.json(); } catch (e) {}
+        if (hit && hit.cv === c.cv) this.mem.set(c.id, hit); else miss.push(c);
+      }
+      if (need.length !== miss.length) this.paint();
+      for (let i = 0; i < miss.length; i += 8) {   // 바뀐 표지만 8개씩
+        let got; try { got = await Api.call('getCovers', miss.slice(i, i + 8).map(c => c.id)); } catch (e) { console.warn('[열공노트] 표지 받기 실패', e); if (/알 수 없는 요청/.test(e && e.message || '')) this.off = true; break; }
+        for (const [id, v] of Object.entries(got || {})) { if (!v) continue; this.mem.set(id, v); try { box && await box.put(this.url(id), new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {} }
+        this.paint();
+      }
+    } finally { this.busy = false; }
+  },
+  paint() { const el = document.getElementById('find-list'); if (el && typeof V !== 'undefined' && V.findList) el.innerHTML = V.findList(); }
+};
 const isLocalQ = q => !!q && q.bookId && q.bookId !== BUILTIN_BOOK;
 
 /* 교재 문제 저장소: 메모리에 올려 두고(화면은 동기로 읽음) Cache Storage에 보관. 안 되면 localStorage. */
@@ -843,7 +867,7 @@ const LocalHist = {
 };
 
 /* 서버 호출 연결: 교재 API 추가 + 기록을 서버 교재/기기 교재로 나눠 보냄 */
-Object.assign(JSON_API, { getCatalog: 'getCatalogV4', getBook: 'getBookV4', importSheet: 'importSheetV4' });
+Object.assign(JSON_API, { getCatalog: 'getCatalogV4', getCovers: 'getCoversV4', getBook: 'getBookV4', importSheet: 'importSheetV4' });
 const apiCall0 = Api.call.bind(Api);
 Api.call = function (name, ...args) {
   if (name === 'getStudyData') return Promise.all([apiCall0(name, ...args), BookStore.load()]).then(([d]) => { LocalHist.server = d && d.history || {}; if (d) d.history = LocalHist.merged(); return d; });
@@ -1056,15 +1080,29 @@ const SheetLink = {
     return { title: r.title, ...n };
   }
 };
-/* 열공노트 제공 교재 목록 (관리자 드라이브의 '열공노트 교재' 폴더 + 예전 '교재목록' 탭 → Code.gs getCatalogV4). */
+/* 열공노트 제공 교재 목록 (관리자 드라이브의 '열공노트 교재' 폴더 + 예전 '교재목록' 탭 → Code.gs getCatalogV4).
+   V4.14.16: 교재가 많아져 느려진 문제 → ① 지난번 목록을 기기에 두고 바로 보여 준 뒤 새 목록으로 바꿈
+   ② 목록은 표지 없이(lite) 받고, 표지는 CatCovers가 바뀐 것만 8개씩 따로 받아 기기(Cache Storage)에 저장
+   ③ 서버가 아직 정리 중인 새 교재(pending)가 있으면 잠시 뒤 다시 받기 */
+const CAT_KEY = 'yg-cat-list';
 const Catalog = {
-  list: null, error: '', loading: false,
-  async fetch() {
+  list: load(CAT_KEY, null), error: '', loading: false, tries: 0,
+  async fetch(fresh) {
     if (this.loading) return; this.loading = true; this.error = '';
-    try { if (!LIVE && window.YG_DEMO_CATALOG) { this.list = window.YG_DEMO_CATALOG; this.loading = false; return; } if (!LIVE) throw Error('서버에 연결해야 교재 목록을 볼 수 있어요.'); this.list = (await Api.call('getCatalog')).books || []; }
-    catch (e) { this.error = e.message || String(e); }
-    this.loading = false;
+    try {
+      if (!LIVE && window.YG_DEMO_CATALOG) { this.list = window.YG_DEMO_CATALOG; this.loading = false; return true; }
+      if (!LIVE) throw Error('서버에 연결해야 교재 목록을 볼 수 있어요.');
+      const r = await Api.call('getCatalog', { lite: true, fresh: !!fresh });
+      this.list = r.books || [];
+      store(CAT_KEY, this.list.map(({ cover, ...x }) => x));   // 표지 이미지는 빼고 저장 (작게)
+      CatCovers.load(this.list);
+      if (r.pending && this.tries++ < 4) setTimeout(() => this.fetch().then(() => UI.render()), 3000); else if (!r.pending) this.tries = 0;
+    }
+    catch (e) { if (this.list && this.list.length) console.warn('[열공노트] 교재 목록 새로 받기 실패, 지난 목록 사용', e); else this.error = e.message || String(e); this.loading = false; return false; }
+    this.loading = false; return true;
   },
+  fresh: false,   // 이번 실행에서 서버 목록을 받았는지 (지난 목록만 보이는 중이면 false)
+  ensure() { if (!this.fresh && !this.loading) { this.fresh = true; if (this.list) CatCovers.load(this.list); setTimeout(() => this.fetch().then(() => UI.render()), 0); } },
   async get(item, examId) {
     if (item.builtin) {
       if (!Shelf.book(BUILTIN_BOOK)) Shelf.data.books.unshift({ id: BUILTIN_BOOK, title: item.title || BUILTIN_TITLE, source: 'ygn', builtin: true, subjects: [...new Set((Shelf.bankServer || []).map(q => q.subject))], count: (Shelf.bankServer || []).length, examIds: [], updatedAt: Date.now() });
@@ -1995,7 +2033,7 @@ const SV = {
   // 교재 찾기: 검색 + 분류 칩 + 열공노트 교재 목록 + 공개 교재·학원 제휴 자리 (교재 탭과 '열공노트 교재 받기' 화면이 같이 써요)
   findBody() {
     const C = Catalog;
-    if (!C.list && !C.loading && !C.error) setTimeout(() => C.fetch().then(() => UI.render()), 0);
+    if (!C.error) C.ensure();   // 지난 목록을 먼저 보여 주고 뒤에서 새로 받기
     const all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
     const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
     const cats = Object.keys(ObExam.CATS).filter(k => all.some(c => catOf(c) === k));
@@ -2024,7 +2062,7 @@ const SV = {
     const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
     const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
     const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
-    return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', c.cover || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">문제 ${Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+    return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', CatCovers.get(c) || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.pending ? '교재 정리 중…' : '문제 ' + Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
   },
   bookCard(b) {
     const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
@@ -2191,7 +2229,7 @@ Object.assign(ACT, {
   'shelf-edit': () => { UI.shelfEdit = !UI.shelfEdit; },
   'cover-reset': v => {
     Covers.del(v); const c = (Catalog.list || []).find(x => x.id === v);
-    if (c && c.cover) Covers.set(v, c.cover, 'ygn');   // 열공노트 교재는 받아 둔 목록의 표지로 되돌림 (없으면 다음 업데이트 때)
+    if (CatCovers.get(c)) Covers.set(v, CatCovers.get(c), 'ygn');   // 열공노트 교재는 받아 둔 목록의 표지로 되돌림 (없으면 다음 업데이트 때)
     UI.toast('표지를 되돌렸어요');
   },
   'book-del': v => { const b = Shelf.book(v); UI.confirm(`'${b.title}'을(를) 책장에서 지울까요?`, '이 기기의 교재 사본과 시험 연결이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.', '삭제', () => { Shelf.removeBook(v); Shelf.commit('교재를 지웠어요'); }); },
@@ -2201,7 +2239,7 @@ Object.assign(ACT, {
   'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; UI.sheet = null; },
   'find-cat': v => { UI.findCat = v; },
   // 새로고침: 받던 목록은 그대로 보여 주고 새 목록이 오면 바꿔요 (실패하면 이전 목록 유지)
-  'store-reload': () => { if (Catalog.loading) return; const old = Catalog.list; Catalog.error = ''; const p = Catalog.fetch(); UI.render(); p.then(() => { if (Catalog.error && old) { Catalog.list = old; UI.toast('교재 목록을 새로 받지 못했어요.'); Catalog.error = ''; } else if (old) UI.toast('교재 목록을 새로 받았어요.'); UI.render(); }); },
+  'store-reload': () => { if (Catalog.loading) return; const had = !!(Catalog.list && Catalog.list.length); Catalog.error = ''; Catalog.fresh = true; const p = Catalog.fetch(true); UI.render(); p.then(ok => { if (had) UI.toast(ok ? '교재 목록을 새로 받았어요.' : '교재 목록을 새로 받지 못했어요.'); UI.render(); }); },
   'store-get': async v => {
     const c = (Catalog.list || []).find(x => x.id === v); if (!c || UI.storeBusy) return;
     const upd = !!Shelf.book(c.builtin ? BUILTIN_BOOK : c.id);
@@ -2411,7 +2449,7 @@ Object.assign(SHEETS, {
   },
   cardBooks() {
     const d = CardForm.draft(), e = Shelf.exam(d.exam); if (!e) return '';
-    if (!Catalog.list && !Catalog.loading && !Catalog.error) setTimeout(() => Catalog.fetch().then(() => UI.render()), 0);
+    if (!Catalog.error) Catalog.ensure();
     const mine = Shelf.booksOf(e.id), others = Shelf.data.books.filter(b => !b.examIds.includes(e.id)), rec = ObExam.books(e.name).filter(b => !Shelf.book(b.builtin ? BUILTIN_BOOK : b.id));
     const row = b => `<button class="pick-row ${d.books.includes(b.id) ? 'on' : ''}" data-act="cf-book" data-v="${b.id}"><span class="check">${ic('check')}</span><span class="grow"><b>${esc(b.title)}</b><span class="caption tert">문제 ${b.count.toLocaleString()} · ${b.subjects.map(esc).join(', ')}</span></span>${srcBadge(b.source)}</button>`;
     return `<div class="sheet-head"><h2>교재 고르기</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
@@ -2521,7 +2559,7 @@ const Onboard = {
     }
     if (this.step === 2 && !load(ONBOARD_KEY, false) && UI.view !== 'home') { UI.sheet = null; UI.view = 'home'; UI.p = {}; } },
   view() {
-    if (!Catalog.list && !Catalog.loading && !Catalog.error) setTimeout(() => Catalog.fetch().then(() => UI.render()), 0);  // 시험 목록에 열공노트 교재 시험도 보이게
+    if (!Catalog.error) Catalog.ensure();  // 시험 목록에 열공노트 교재 시험도 보이게
     const s = this.step, dots = `<div class="ob-dots">${['시험 고르기', '학습카드 추가', '교재 추가'].map((l, i) => `<span class="${i < s ? 'done' : i === s ? 'on' : ''}"><i>${i < s ? '✓' : i + 1}</i>${l}</span>`).join('')}</div>`;
     let body, cta;
     if (s === 0 && !this.pick().who) {

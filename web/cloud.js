@@ -197,7 +197,7 @@ async function publicSheetCsv(url) {
      열공노트 교재는 올리지 않고(파일로 내려받을 수 없게) 다시 로그인하면 문제 서버에서 다시 받아요.
    - yg-profile-owner = 지금 기기 자료의 주인 (구글 이메일, 로그인 안 함이면 '') */
 const OWNER = 'yg-profile-owner', SYNC = 'yg-sync-state', APPDATA = 'appdata.json', BOOKS_CACHE = 'yg-data-books';
-const DEVICE = new Set(['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-questions', 'yg-app-login-asked', K.email, K.ids, OWNER, SYNC, 'yeolgong-device-id', 'yg-web-token']);
+const DEVICE = new Set(['yg-cat-list', 'yg-app-exec-url', 'yg-app-owner-key', 'yg-app-questions', 'yg-app-login-asked', K.email, K.ids, OWNER, SYNC, 'yeolgong-device-id', 'yg-web-token']);
 const CACHE = new Set(['yg-app-history', 'yg-app-plan', 'yg-app-queue', 'yg-app-plan-pending', 'yeolgong-v43-flash']);
 const isOurs = k => /^(yeolgong-|yg-)/.test(k) && !DEVICE.has(k) && !k.startsWith('yg-fonts');
 const isBookCopy = k => k.startsWith('yeolgong-v43-book-');           // 교재 문제(저장 공간 대체용) → 교재 파일로 따로

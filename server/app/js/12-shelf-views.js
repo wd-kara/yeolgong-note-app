@@ -38,7 +38,7 @@ const SV = {
   // 교재 찾기: 검색 + 분류 칩 + 열공노트 교재 목록 + 공개 교재·학원 제휴 자리 (교재 탭과 '열공노트 교재 받기' 화면이 같이 써요)
   findBody() {
     const C = Catalog;
-    if (!C.list && !C.loading && !C.error) setTimeout(() => C.fetch().then(() => UI.render()), 0);
+    if (!C.error) C.ensure();   // 지난 목록을 먼저 보여 주고 뒤에서 새로 받기
     const all = C.list || [], q = (UI.findQ || '').trim().toLowerCase(), cat = UI.findCat || '';
     const catOf = c => ObExam.catOf(String(c.exam || '').split(',')[0].trim(), c);
     const cats = Object.keys(ObExam.CATS).filter(k => all.some(c => catOf(c) === k));
@@ -67,7 +67,7 @@ const SV = {
     const upd = have && !c.builtin && c.ver && have.ver !== c.ver;
     const label = busy ? '받는 중…' : upd ? '업데이트' : have ? '받음' : '받기';
     const count = c.builtin ? (Shelf.bankServer || []).length : c.count;
-    return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', c.cover || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">문제 ${Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
+    return `<div class="card store-item">${coverHtml({ id, title: c.title }, 'sm', CatCovers.get(c) || Covers.get(id))}<span class="grow"><b>${esc(c.title)}</b><span class="caption tert">${c.pending ? '교재 정리 중…' : '문제 ' + Number(count || 0).toLocaleString()}${c.exam ? ' · ' + esc(String(c.exam).split(',')[0]) : ''}</span>${c.desc ? `<span class="caption tert clamp2">${esc(c.desc)}</span>` : ''}<span class="caption ${upd ? 'brand-t' : have ? 'ok-t' : 'tert'}">${upd ? '새 버전이 있어요' : have ? '받음 · 최신 버전' : '무료'}</span></span><button class="btn ${have && !upd ? 'secondary' : 'primary'} sm" data-act="store-get" data-v="${esc(c.id)}" ${(have && !upd) || UI.storeBusy ? 'disabled' : ''}>${label}</button></div>`;
   },
   bookCard(b) {
     const ed = UI.shelfEdit, exams = b.examIds.map(id => Shelf.exam(id)?.name).filter(Boolean);
@@ -234,7 +234,7 @@ Object.assign(ACT, {
   'shelf-edit': () => { UI.shelfEdit = !UI.shelfEdit; },
   'cover-reset': v => {
     Covers.del(v); const c = (Catalog.list || []).find(x => x.id === v);
-    if (c && c.cover) Covers.set(v, c.cover, 'ygn');   // 열공노트 교재는 받아 둔 목록의 표지로 되돌림 (없으면 다음 업데이트 때)
+    if (CatCovers.get(c)) Covers.set(v, CatCovers.get(c), 'ygn');   // 열공노트 교재는 받아 둔 목록의 표지로 되돌림 (없으면 다음 업데이트 때)
     UI.toast('표지를 되돌렸어요');
   },
   'book-del': v => { const b = Shelf.book(v); UI.confirm(`'${b.title}'을(를) 책장에서 지울까요?`, '이 기기의 교재 사본과 시험 연결이 지워져요. 푼 기록은 남아서 다시 추가하면 이어져요.', '삭제', () => { Shelf.removeBook(v); Shelf.commit('교재를 지웠어요'); }); },
@@ -244,7 +244,7 @@ Object.assign(ACT, {
   'books-tab': v => { UI.booksTab = v; UI.shelfEdit = false; UI.sheet = null; },
   'find-cat': v => { UI.findCat = v; },
   // 새로고침: 받던 목록은 그대로 보여 주고 새 목록이 오면 바꿔요 (실패하면 이전 목록 유지)
-  'store-reload': () => { if (Catalog.loading) return; const old = Catalog.list; Catalog.error = ''; const p = Catalog.fetch(); UI.render(); p.then(() => { if (Catalog.error && old) { Catalog.list = old; UI.toast('교재 목록을 새로 받지 못했어요.'); Catalog.error = ''; } else if (old) UI.toast('교재 목록을 새로 받았어요.'); UI.render(); }); },
+  'store-reload': () => { if (Catalog.loading) return; const had = !!(Catalog.list && Catalog.list.length); Catalog.error = ''; Catalog.fresh = true; const p = Catalog.fetch(true); UI.render(); p.then(ok => { if (had) UI.toast(ok ? '교재 목록을 새로 받았어요.' : '교재 목록을 새로 받지 못했어요.'); UI.render(); }); },
   'store-get': async v => {
     const c = (Catalog.list || []).find(x => x.id === v); if (!c || UI.storeBusy) return;
     const upd = !!Shelf.book(c.builtin ? BUILTIN_BOOK : c.id);

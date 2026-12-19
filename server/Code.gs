@@ -1,4 +1,4 @@
-// 열공노트 문제은행 | Release V4.14.15 (휴대폰↔PC 동기화(항목별 합치기) · PC 웹 구글 로그인 준비 · 계정 전환 시 내 자료만 · 드라이브 백업·복원 · 카톡 공유 = 휴대폰 기본 공유 창(채팅방 바로가기·앱 목록) · 교재 찾기 한글 검색·새로고침 · 교재 추가 시트 닫힘 · 폼·박스 간격 정리 · 교재 추가 시험 고르기 시트·자유공부 · 하단 탭 간격 · 오류신고를 DB 시트 '오류신고' 탭으로 · 하단 교재 탭·교재 찾기 · 친구 초대 텍스트 복사 · 핵심이론 오류신고 · 교재 업데이트 버튼 수정 · 벼락치기 다음 회독하기 · 교재 폴더에 엑셀 파일 그대로 · 전체 초기화·카드 추가 중 교재 추가 수정 · 학습카드 개편 · 핵심정리 탭 · 테마 색상 · 교재 눌러 학습카드 만들기 · 목표 회독)
+// 열공노트 문제은행 | Release V4.14.16 (교재 목록 빨리 불러오기 · 휴대폰↔PC 동기화(항목별 합치기) · PC 웹 구글 로그인 준비 · 계정 전환 시 내 자료만 · 드라이브 백업·복원 · 카톡 공유 = 휴대폰 기본 공유 창(채팅방 바로가기·앱 목록) · 교재 찾기 한글 검색·새로고침 · 교재 추가 시트 닫힘 · 폼·박스 간격 정리 · 교재 추가 시험 고르기 시트·자유공부 · 하단 탭 간격 · 오류신고를 DB 시트 '오류신고' 탭으로 · 하단 교재 탭·교재 찾기 · 친구 초대 텍스트 복사 · 핵심이론 오류신고 · 교재 업데이트 버튼 수정 · 벼락치기 다음 회독하기 · 교재 폴더에 엑셀 파일 그대로 · 전체 초기화·카드 추가 중 교재 추가 수정 · 학습카드 개편 · 핵심정리 탭 · 테마 색상 · 교재 눌러 학습카드 만들기 · 목표 회독)
 // V4.7.0: 드라이브 폴더에 교재 시트(+표지 이미지)를 넣으면 앱 '열공노트 교재 받기'에 자동으로 나와요. 설명은 아래 'V4.7.0 교재 폴더' 참고.
 //         처음 한 번 편집기에서 setupBooksFolder 실행(폴더 만들기 + 드라이브 권한 승인) 후 새 버전으로 배포하세요.
 // V4.6.0: Questions 시트에 option5·explanation5 열을 추가하면 5지선다를 쓸 수 있어요(열이 없어도 기존 4지선다는 그대로).
@@ -1120,27 +1120,55 @@ function bookInfo_(ss) {
   if (info.desc) info.desc = info.desc.slice(0, 500);
   return info;
 }
-// 문제 수 + 교재정보 (시트를 열어야 해서 수정 시각별로 6시간 저장해 둡니다)
-function folderBookMeta_(b) {
-  return JSON.parse(cached_('meta:' + b.file.getId() + ':' + b.file.getLastUpdated().getTime(), () => {
-    const ss = openBook_(b.file);
-    return JSON.stringify({ count: tabRows_(ss.getSheets()[0]).length - 1, ...bookInfo_(ss) });
-  }));
+// 문제 수 + 교재정보 (시트를 열어야 해서 느려요) → 스크립트 속성에 파일 수정 시각과 함께 계속 저장 (V4.14.16: 6시간 캐시가 지나면 교재 수만큼 다시 열어 목록이 멈추던 문제)
+function folderBookMeta_(b, peek) {
+  const props = PropertiesService.getScriptProperties(), key = 'bm:' + b.file.getId(), t = b.file.getLastUpdated().getTime();
+  try { const v = JSON.parse(props.getProperty(key) || 'null'); if (v && v.t === t) return v.m; } catch (e) {}
+  if (peek) return null;   // 시간이 모자라면 열지 않고 '준비 중'으로
+  const ss = openBook_(b.file), m = { count: tabRows_(ss.getSheets()[0]).length - 1, ...bookInfo_(ss) };
+  try { props.setProperty(key, JSON.stringify({ t, m })); } catch (e) { console.warn('교재 정보 저장: ' + (e && e.message || e)); }
+  return m;
 }
-
-function getCatalogV4() {
-  const ss = database_(), books = [BUILTIN_BOOK_];
-  let folder = [];
+const COVER_VER_ = b => b.cover ? b.cover.getId().slice(-6) + b.cover.getLastUpdated().getTime().toString(36) : '';
+// opt.lite: 표지 이미지는 빼고 표지 버전(cv)만 (앱은 getCoversV4로 필요한 표지만 따로 받아요). 예전 앱은 opt 없이 불러 예전처럼 표지까지 받아요.
+function getCatalogV4(opt) {
+  opt = opt || {};
+  const lite = !!opt.lite, CK = 'catalog:v2:' + (lite ? 'lite' : 'full');
+  if (!opt.fresh) { const hit = CacheService.getScriptCache().get(CK); if (hit) return hit; }
+  const ss = database_(), books = [BUILTIN_BOOK_], start = Date.now();
+  let folder = [], pending = 0;
   try { folder = folderBooks_(); } catch (e) { console.warn('교재 폴더: ' + (e && e.message || e)); }
   for (const b of folder) {
-    try { const m = folderBookMeta_(b); books.push({ id: b.id, title: m.title || b.title, desc: m.desc || '', exam: m.exam || '', category: m.category || '', count: m.count, ver: folderBookVer_(b), cover: coverData_(b.cover) }); }
-    catch (e) { console.warn('교재 ' + b.title + ': ' + (e && e.message || e)); }
+    try {
+      const m = folderBookMeta_(b, Date.now() - start > 20000);   // 20초 넘으면 남은 새 교재는 다음 요청에서
+      if (!m) { pending++; books.push({ id: b.id, title: b.title, desc: '', exam: '', category: '', count: null, pending: true, ver: '', cv: COVER_VER_(b) }); continue; }
+      const it = { id: b.id, title: m.title || b.title, desc: m.desc || '', exam: m.exam || '', category: m.category || '', count: m.count, ver: folderBookVer_(b) };
+      if (lite) it.cv = COVER_VER_(b); else it.cover = coverData_(b.cover);
+      books.push(it);
+    } catch (e) { console.warn('교재 ' + b.title + ': ' + (e && e.message || e)); }
   }
   for (const b of catalogRows_()) {
     try { const rows = tabRows_(openTab_(b.sheet, ss)); books.push({ id: 'ygn-' + b.id, title: b.title || b.id, desc: b.desc, count: rows.length - 1, ver: rowsVersion_(rows) }); }
     catch (e) { console.warn('교재목록 ' + b.id + ': ' + (e && e.message || e)); }
   }
-  return JSON.stringify({ books });
+  try { const map = {}; for (const b of folder) if (b.cover) map[b.id] = b.cover.getId(); CacheService.getScriptCache().put('coverids:v1', JSON.stringify(map), 600); } catch (e) {}
+  const out = JSON.stringify({ books, pending });
+  if (!pending && out.length < 95000) try { CacheService.getScriptCache().put(CK, out, 600); } catch (e) {}   // 10분 동안은 폴더를 다시 훑지 않아요
+  return out;
+}
+// 표지만 따로: ids(최대 8개) → { id: dataURL }. 한 번 만든 표지는 6시간 캐시.
+function getCoversV4(ids) {
+  const want = new Set((Array.isArray(ids) ? ids : []).slice(0, 8).map(String)), out = {};
+  if (!want.size) return JSON.stringify(out);
+  // 교재 id → 표지 파일 id 표를 10분 저장 (표지마다 폴더 전체를 다시 훑지 않게)
+  const C = CacheService.getScriptCache();
+  let map = JSON.parse(C.get('coverids:v1') || 'null');
+  if (!map) { map = {}; for (const b of folderBooks_()) if (b.cover) map[b.id] = b.cover.getId(); try { C.put('coverids:v1', JSON.stringify(map), 600); } catch (e) {} }
+  for (const id of want) {
+    if (!map[id]) { out[id] = { cv: '', src: '' }; continue; }
+    try { const f = DriveApp.getFileById(map[id]); out[id] = { cv: COVER_VER_({ cover: f }), src: coverData_(f) }; } catch (e) { console.warn('표지 ' + id + ': ' + (e && e.message || e)); }
+  }
+  return JSON.stringify(out);
 }
 function getBookV4(id) {
   id = String(id);
@@ -1235,14 +1263,15 @@ const APP_API_ = {
   saveStudyPlan(plan) { return saveStudyPlan(plan); },
   getGoalSyncV4() { return getGoalSyncV4(); },
   saveGoalSync(req) { return saveGoalSync(req); },
-  getCatalogV4() { return getCatalogV4(); },
+  getCatalogV4(opt) { return getCatalogV4(opt); },
+  getCoversV4(ids) { return getCoversV4(ids); },
   getBookV4(id) { return getBookV4(id); },
   importSheetV4(url) { return importSheetV4(url); },
   reportErrorV4(r) { return reportErrorV4(r); },
   claimReportRewardsV4(device, account) { return claimReportRewardsV4(device, account); }
 };
 function questionsVersion_(q) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(q), Utilities.Charset.UTF_8)).replace(/=+$/, ''); }
-const APP_PUBLIC_ = ['getQuestionsPublic', 'getCatalogV4', 'getBookV4', 'reportErrorV4', 'claimReportRewardsV4'];   // 관리자 키 없이 누구나 부를 수 있는 읽기 전용 함수
+const APP_PUBLIC_ = ['getQuestionsPublic', 'getCatalogV4', 'getCoversV4', 'getBookV4', 'reportErrorV4', 'claimReportRewardsV4'];   // 관리자 키 없이 누구나 부를 수 있는 읽기 전용 함수
 function appJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doPost(e) {
   try {
