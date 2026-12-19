@@ -50,17 +50,20 @@ const ACT = {
   'reorder-done': () => { UI.reorder = false; },
   'card-next-round': v => { Side.end(); Cards.nextRound(v); },
   // 학습카드 추가 화면
-  'cf-exam': v => { const d = CardForm.draft(); if (d.exam !== v) { d.exam = v; d.books = []; d.subjects = []; } UI.sheet = null; },
+  'cf-exam': v => { const d = CardForm.draft(); if (d.exam !== v) { d.exam = v; d.books = []; d.subjects = []; d.range = {}; } UI.sheet = null; },
   'cf-exam-name': v => { if (!v) return; ACT['cf-exam'](ObExam.ensure(v)); },
   'cf-exam-cat': v => { UI.examQ.cat = v; },
-  'cf-book': v => { const d = CardForm.draft(); toggleIn(d.books, v); d.subjects = d.subjects.filter(s => Cards.books(CardForm.preview(d)).some(b => b.subjects.includes(s))); },
+  'cf-book': v => { const d = CardForm.draft(); toggleIn(d.books, v); d.subjects = d.subjects.filter(s => Cards.books(CardForm.preview(d)).some(b => b.subjects.includes(s))); CardForm.prune(d); },
   'cf-book-get': async v => {
     const d = CardForm.draft(), item = (Catalog.list || []).find(x => x.id === v); if (!item || UI.storeBusy) return;
     UI.storeBusy = v; UI.render();
     try { await Catalog.get(item, d.exam); const id = item.builtin ? BUILTIN_BOOK : item.id; if (!d.books.includes(id)) d.books.push(id); UI.storeBusy = null; const sh = UI.sheet; Shelf.commit(`'${item.title}' 교재를 받았어요`); UI.sheet = sh; UI.render(); }
     catch (e) { UI.storeBusy = null; UI.toast(e.message || String(e)); UI.render(); }
   },
-  'cf-sub': v => toggleIn(CardForm.draft().subjects, v),
+  'cf-sub': v => { const d = CardForm.draft(); toggleIn(d.subjects, v); CardForm.prune(d); },
+  'cf-range': (v, el) => { const d = CardForm.draft(), r = d.range || (d.range = {}), k = el.dataset.k; toggleIn(r[k] || (r[k] = []), v); CardForm.prune(d); },
+  'cf-range-more': v => { (UI.rangeOpen || (UI.rangeOpen = {}))[v] = true; },
+  'cf-range-clear': () => { CardForm.draft().range = {}; },
   'cf-study': v => { CardForm.draft().study = v; },
   'cf-goal': v => { CardForm.draft().goal = +v; },
   'book-start': v => { UI.sheet = { type: 'bookStart', v }; },

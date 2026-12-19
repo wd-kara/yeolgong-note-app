@@ -12,6 +12,20 @@ function seeded(list, seed) {
   let t = seed >>> 0; const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
   const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
 }
+/* 세부 범위 (V4.14.16 복구): 카드.range = { year:[], large:[], middle:[], topic:[] } — 비어 있으면 전체.
+   대분류 › 중분류 › 유형(소분류) 순으로 좁혀지고, 연도는 따로 걸려요. 새 기준을 더하려면 RANGE에 한 줄만 추가하면 돼요. */
+const RANGE = [
+  { k: 'year', label: '연도', of: q => q.year ? String(q.year) : '', unit: '년' },
+  { k: 'large', label: '대분류', of: q => q.categoryLarge || '' },
+  { k: 'middle', label: '중분류', of: q => q.categoryMiddle || '', parent: 'large' },
+  { k: 'topic', label: '유형', of: q => q.topic || '', parent: 'middle' }
+];
+const RANGE_BY = Object.fromEntries(RANGE.map(r => [r.k, r]));
+// 이 단계와 그 아래 단계(중분류 → 유형)는 빼고 거르기: 고르기 창에서 위 단계 칩이 사라지지 않게
+const rangeBelow = k => { const out = new Set([k]); for (const r of RANGE) if (r.parent && out.has(r.parent)) out.add(r.k); return out; };
+const inRange = (q, range, skip) => RANGE.every(r => (skip && skip.has(r.k)) || !(range?.[r.k] || []).length || range[r.k].includes(r.of(q)));
+const rangeCount = range => RANGE.reduce((a, r) => a + ((range && range[r.k]) || []).length, 0);
+const rangeText = range => RANGE.filter(r => (range?.[r.k] || []).length).map(r => { const v = range[r.k]; return v.length > 2 ? `${r.label} ${v.length}개` : v.map(x => x + (r.unit || '')).join('·'); }).join(' · ');
 const wrongRateOf = q => { const h = hist(q); return h.correct + h.wrong ? h.wrong / (h.correct + h.wrong) : h.legacy ? 1 : -1; };
 const Cards = {
   get list() { return Prog.state.cards; },
@@ -23,13 +37,13 @@ const Cards = {
   books(c) { return this.bookIds(c).map(id => Shelf.book(id)).filter(Boolean); },
   autoTitle(c) {
     const e = this.exam(c), bs = (c.books || []).map(id => Shelf.book(id)).filter(Boolean);
-    return [e ? e.name : '시험 없음', bs.length ? (bs.length > 1 ? `${bs[0].title} 외 ${bs.length - 1}권` : bs[0].title) : '교재 전체', c.subjects?.length ? c.subjects.join('·') : ''].filter(Boolean).join(' · ');
+    return [e ? e.name : '시험 없음', bs.length ? (bs.length > 1 ? `${bs[0].title} 외 ${bs.length - 1}권` : bs[0].title) : '교재 전체', c.subjects?.length ? c.subjects.join('·') : '', rangeText(c.range)].filter(Boolean).join(' · ');
   },
   title(c) { return c.title || this.autoTitle(c); },
   // 카드 범위의 문제 (오답 복습·순서 적용 전)
   base(c) {
     const ids = new Set(this.bookIds(c)), subs = new Set(c.subjects || []);
-    return Store.all.filter(q => ids.has(q.bookId) && (!subs.size || subs.has(q.subject)));
+    return Store.all.filter(q => ids.has(q.bookId) && (!subs.size || subs.has(q.subject)) && inRange(q, c.range));
   },
   pool(c) {
     let qs = this.base(c);
@@ -63,7 +77,7 @@ const Cards = {
     d = { ...d, examName: Shelf.exam(d.exam)?.name || d.examName || '' };
     const old = d.id && this.get(d.id);
     if (old) {
-      const scope = ['exam', 'books', 'subjects', 'order', 'wrongOnly', 'study'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
+      const scope = ['exam', 'books', 'subjects', 'range', 'order', 'wrongOnly', 'study'].some(k => JSON.stringify(old[k]) !== JSON.stringify(d[k]));
       Object.assign(old, d);
       if (scope) delete Prog.state.sessions[this.skey(old.id)];  // 범위·순서가 바뀌면 처음부터
       Prog.save(); return old;

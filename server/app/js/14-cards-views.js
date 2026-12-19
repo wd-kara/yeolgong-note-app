@@ -2,7 +2,7 @@
 const cardTags = c => {
   const e = Cards.exam(c), bs = (c.books || []).map(id => Shelf.book(id)).filter(Boolean);
   return [e ? `<span class="tag ex">${esc(e.name)}</span>` : '', ...(bs.length ? bs.map(b => `<span class="tag">${esc(b.title)}</span>`) : ['<span class="tag">교재 전체</span>']),
-    ...(c.subjects || []).map(s => `<span class="tag sub">${esc(s)}</span>`)].join('');
+    ...(c.subjects || []).map(s => `<span class="tag sub">${esc(s)}</span>`), rangeCount(c.range) ? `<span class="tag sub">${esc(rangeText(c.range))}</span>` : ''].join('');
 };
 V.study = function () {
   const list = Cards.sorted(), sort = Prog.state.sort, re = UI.reorder && sort === 'custom';
@@ -33,35 +33,41 @@ function whenText(t) {
 
 /* 학습카드 추가·설정: 기본 선택 없음. 시험·교재는 고르기 창으로. 시험일도 여기서 */
 const CardForm = {
-  blank: () => ({ id: null, exam: null, books: [], subjects: [], order: null, study: null, wrongOnly: false, title: '', goal: 3 }),
+  blank: () => ({ id: null, exam: null, books: [], subjects: [], range: {}, order: null, study: null, wrongOnly: false, title: '', goal: 3 }),
   draft() { return UI.card || (UI.card = this.blank()); },
-  edit(id) { const c = Cards.get(id); UI.card = c ? clone({ id: c.id, exam: c.exam, books: c.books, subjects: c.subjects, order: c.order, study: c.study, wrongOnly: !!c.wrongOnly, title: c.title || '', goal: c.goal || 3 }) : this.blank(); },
+  edit(id) { const c = Cards.get(id); UI.card = c ? clone({ id: c.id, exam: c.exam, books: c.books, subjects: c.subjects, range: c.range || {}, order: c.order, study: c.study, wrongOnly: !!c.wrongOnly, title: c.title || '', goal: c.goal || 3 }) : this.blank(); },
   ready: d => !!(d.exam && d.order && d.study),
   missing(d) { return [!d.exam && '시험', !d.study && '학습 방식', !d.order && '출제 순서'].filter(Boolean); },
   // 미리 보기용 카드 (저장 전)
-  preview(d) { return { ...d, books: d.books || [], subjects: d.subjects || [] }; },
+  preview(d) { return { ...d, books: d.books || [], subjects: d.subjects || [], range: d.range || {} }; },
+  // 고른 교재·과목·상위 분류에 없는 세부 범위 값은 빼요 (교재를 바꿨을 때 안 보이는 조건이 남지 않게)
+  prune(d) {
+    const r = d.range || (d.range = {}), pool = Cards.base({ ...this.preview(d), range: {} });
+    for (const x of RANGE) { if (!(r[x.k] || []).length) continue; const ok = new Set(pool.filter(q => inRange(q, r, rangeBelow(x.k))).map(x.of)); r[x.k] = r[x.k].filter(v => ok.has(v)); }
+  },
   html(d) {
     const e = Shelf.exam(d.exam), pv = this.preview(d), bs = e ? Cards.books(pv) : [], subs = [...new Set(bs.flatMap(b => b.subjects))];
     const base = e ? Cards.base(pv) : [], wrongN = base.filter(isWrong).length;
-    const step = (n, t, body, opt) => `<section class="section form-step"><h3><span><span class="step-n">${n}</span>${t}${opt ? ' <span class="caption tert">선택</span>' : ''}</span></h3>${body}</section>`;
+    let no = 0; const step = (n, t, body, opt) => `<section class="section form-step"><h3><span><span class="step-n">${++no}</span>${t}${opt ? ' <span class="caption tert">선택</span>' : ''}</span></h3>${body}</section>`;
     const chosen = (d.books || []).map(id => Shelf.book(id)).filter(Boolean);
     return `${step(1, '시험', `<button class="pick-row ${e ? 'on' : ''}" data-act="sheet-open" data-v="cardExam"><span class="grow"><b>${e ? esc(e.name) : '시험을 골라 주세요'}</b>${e ? `<span class="caption tert">${Shelf.ddayText(e)}</span>` : ''}</span>${ic('chev', 'tert')}</button>
         ${e ? `<label class="row inline-date"><span>시험일 (D-day)</span><input type="date" value="${esc(e.examDate || '')}" data-act-change="card-date"></label>` : ''}`)}
       ${step(2, '교재', `<button class="pick-row ${chosen.length ? 'on' : ''}" data-act="sheet-open" data-v="cardBooks" ${e ? '' : 'disabled'}><span class="grow"><b>${chosen.length ? chosen.map(b => esc(b.title)).join(', ') : e ? '교재 고르기' : '시험을 먼저 골라 주세요'}</b>
         <span class="caption tert">${chosen.length ? `${chosen.length}권 · 문제 ${base.length.toLocaleString()}` : e ? `고르지 않으면 이 시험 교재 전체 (${bs.length}권)` : ''}</span></span>${ic('chev', 'tert')}</button>`)}
       ${subs.length > 1 ? step(3, '과목', `<div class="chips">${subs.map(s => `<button class="chip ${(d.subjects || []).includes(s) ? 'on' : ''}" data-act="cf-sub" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div><p class="note">고르지 않으면 전체 과목이에요.</p>`, true) : ''}
-      ${step(subs.length > 1 ? 4 : 3, '학습 방식', `<div class="seg">${Object.entries(STUDY).map(([k, l]) => `<button data-act="cf-study" data-v="${k}" class="${d.study === k ? 'on' : ''}">${l}</button>`).join('')}</div><p class="note">회독은 정답·해설을 보며 읽고, 문제풀이는 직접 풀어 채점해요.</p>`)}
-      ${step(subs.length > 1 ? 5 : 4, '출제 순서', `<div class="chips">${Object.entries(ORDERS).map(([k, l]) => `<button class="chip ${d.order === k ? 'on' : ''}" data-act="cf-order" data-v="${k}">${l}</button>`).join('')}</div>
+      ${e ? step(0, '세부 범위', `<button class="pick-row ${rangeCount(d.range) ? 'on' : ''}" data-act="sheet-open" data-v="cardRange"><span class="grow"><b>${rangeCount(d.range) ? esc(rangeText(d.range)) : '전체 범위'}</b><span class="caption tert">${rangeCount(d.range) ? `문제 ${base.length.toLocaleString()}` : '연도 · 대분류 · 중분류 · 유형으로 원하는 파트만 담기'}</span></span>${ic('chev', 'tert')}</button>`, true) : ''}
+      ${step(0, '학습 방식', `<div class="seg">${Object.entries(STUDY).map(([k, l]) => `<button data-act="cf-study" data-v="${k}" class="${d.study === k ? 'on' : ''}">${l}</button>`).join('')}</div><p class="note">회독은 정답·해설을 보며 읽고, 문제풀이는 직접 풀어 채점해요.</p>`)}
+      ${step(0, '출제 순서', `<div class="chips">${Object.entries(ORDERS).map(([k, l]) => `<button class="chip ${d.order === k ? 'on' : ''}" data-act="cf-order" data-v="${k}">${l}</button>`).join('')}</div>
         <label class="row toggle" style="margin-top:10px"><span><b>오답 복습</b><span class="caption tert">고른 교재에서 틀린 문제만${e ? ` · ${wrongN}문제` : ''}</span></span><input type="checkbox" data-act-change="cf-wrong" ${d.wrongOnly ? 'checked' : ''}></label>`)}
-      ${step(subs.length > 1 ? 6 : 5, '목표 회독', `<div class="chips">${[1, 2, 3, 5, 10].map(n => `<button class="chip ${(d.goal || 3) === n ? 'on' : ''}" data-act="cf-goal" data-v="${n}">${n}회독</button>`).join('')}</div>`, true)}
-      ${step(subs.length > 1 ? 7 : 6, '카드 이름', `<input class="input" id="cf-title" value="${esc(d.title)}" placeholder="${esc(e ? Cards.autoTitle(pv) : '비우면 자동으로 지어요')}" autocomplete="off">`, true)}`;
+      ${step(0, '목표 회독', `<div class="chips">${[1, 2, 3, 5, 10].map(n => `<button class="chip ${(d.goal || 3) === n ? 'on' : ''}" data-act="cf-goal" data-v="${n}">${n}회독</button>`).join('')}</div>`, true)}
+      ${step(0, '카드 이름', `<input class="input" id="cf-title" value="${esc(d.title)}" placeholder="${esc(e ? Cards.autoTitle(pv) : '비우면 자동으로 지어요')}" autocomplete="off">`, true)}`;
   },
   save() {
     const d = this.draft(); d.title = ($('cf-title')?.value || d.title || '').trim();
     if (!this.ready(d)) { UI.toast(this.missing(d).join('·') + '을(를) 골라 주세요'); return null; }
     for (const id of d.books) Shelf.linkBook(id, d.exam, true);  // 다른 시험의 책장 교재를 골랐으면 이 시험에도 연결
     Shelf.data.current = d.exam; Shelf.save();
-    const c = Cards.save({ ...(d.id ? { id: d.id } : {}), exam: d.exam, books: [...d.books], subjects: [...d.subjects], order: d.order, study: d.study, wrongOnly: d.wrongOnly, title: d.title, goal: d.goal || 3 });
+    const c = Cards.save({ ...(d.id ? { id: d.id } : {}), exam: d.exam, books: [...d.books], subjects: [...d.subjects], range: clone(d.range || {}), order: d.order, study: d.study, wrongOnly: d.wrongOnly, title: d.title, goal: d.goal || 3 });
     UI.card = null; return c;
   }
 };
@@ -105,6 +111,23 @@ Object.assign(SHEETS, {
       ${!mine.length && !rec.length && !others.length ? '<p class="state">책장이 비어 있어요. 교재를 추가해 주세요.</p>' : ''}
       <button class="pick-row add" data-act="sheet-open" data-v="addbook">${ic('plus')} 교재 추가 (열공노트 · 구글 시트 · 휴대폰 파일)</button></div>
       <div class="sheet-foot"><button class="btn primary l" data-act="sheet-close">${d.books.length ? d.books.length + '권 고르기 완료' : '완료'}</button></div>`;
+  },
+  // 세부 범위: 연도 / 대분류 › 중분류 › 유형. 칩마다 문제 수. 하위 단계는 위에서 고른 것 안에서만 보여요.
+  cardRange() {
+    const d = CardForm.draft(); if (!Shelf.exam(d.exam)) return '';
+    const r = d.range || (d.range = {}), pool = Cards.base({ ...CardForm.preview(d), range: {} }), open = UI.rangeOpen || (UI.rangeOpen = {});
+    const sec = x => {
+      if (x.parent && !(r[x.parent] || []).length) return `<p class="field-label">${x.label}</p><p class="note" style="margin:0 0 12px">${RANGE_BY[x.parent].label}를 먼저 고르면 그 안의 ${x.label}을 고를 수 있어요.</p>`;
+      const m = new Map(); for (const q of pool) if (inRange(q, r, rangeBelow(x.k))) { const v = x.of(q); if (v) m.set(v, (m.get(v) || 0) + 1); }
+      const vals = [...m.keys()].sort((a, b) => x.k === 'year' ? b.localeCompare(a, 'ko', { numeric: true }) : 0), sel = r[x.k] || [];
+      if (!vals.length) return '';
+      const many = vals.length > 12 && !open[x.k], shown = many ? vals.filter((v, i) => i < 12 || sel.includes(v)) : vals;
+      return `<p class="field-label">${x.label}${sel.length ? ` <span class="caption brand-t">${sel.length}개</span>` : ''}</p><div class="chips" style="margin-bottom:12px">${shown.map(v => `<button class="chip ${sel.includes(v) ? 'on' : ''}" data-act="cf-range" data-k="${x.k}" data-v="${esc(v)}">${esc(v + (x.unit || ''))} <span class="tert">${m.get(v)}</span></button>`).join('')}${many ? `<button class="chip" data-act="cf-range-more" data-v="${x.k}">+ ${vals.length - shown.length}개 더</button>` : ''}</div>`;
+    };
+    const n = Cards.base(CardForm.preview(d)).length;
+    return `<div class="sheet-head"><h2>세부 범위</h2><button class="icon-btn" data-act="sheet-close" aria-label="닫기">${ic('close')}</button></div>
+      <div class="sheet-body"><p class="body-s muted" style="margin-bottom:8px">원하는 파트·연도만 담아요. 고르지 않은 항목은 전체예요.</p>${RANGE.map(sec).join('') || '<p class="state">이 교재에는 나눌 분류가 없어요.</p>'}</div>
+      <div class="sheet-foot"><button class="btn secondary l" data-act="cf-range-clear" ${rangeCount(r) ? '' : 'disabled'}>전체로</button><button class="btn primary l" style="flex:2" data-act="sheet-close">문제 ${n.toLocaleString()}개 담기</button></div>`;
   },
   cardMenu() {
     const c = Cards.get(UI.sheet.v); if (!c) return '';
