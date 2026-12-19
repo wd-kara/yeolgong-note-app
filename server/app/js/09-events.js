@@ -134,7 +134,7 @@ const ACT = {
     const wipe = async () => {
       Prog.state = Prog.blank(); Prog.save(); clearTimeout(Prog.timer); Prog.saving = false; Prog.flush();  // 서버(드라이브)의 학습카드도 비워요
       try { if (window.YG_APP) await Promise.race([window.YG_APP.flush(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', RESET_KEY];
+      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', 'yg-cloud-email', 'yg-cloud-ids', 'yg-profile-owner', 'yeolgong-device-id', RESET_KEY];  // 로그인·기기 정보는 남겨요
       store(RESET_KEY, Date.now());  // 서버에 남은 예전 학습카드가 다시 들어오지 않게
       try { Object.keys(localStorage).filter(k => !keep.includes(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
       try { for (const k of await caches.keys()) if (!/^yg-data/.test(k)) await caches.delete(k); } catch (e) {}

@@ -586,7 +586,7 @@ textarea.input{font-family:inherit;padding:12px;line-height:1.55;min-height:96px
 /* ── 0. 설정 · 유틸 ─────────────────────────────────────────────── */
 const LIVE = typeof google !== 'undefined' && google.script && google.script.run;
 const CFG = {
-  version: 'V4.14.13',
+  version: 'V4.14.14',
   subjects: ['보험업법', '보험계약법', '손해사정이론'],
   target: 80,
   // V1.1.1과 같은 브라우저 저장 키를 사용해 같은 기기에서 위치와 기록이 이어집니다.
@@ -899,6 +899,18 @@ const Shelf = {
     UI.sheet = null; this.init();  // 첫 실행 '교재 추가' 단계였으면 안내 화면으로 돌아가요 (Onboard.onShelf)
     try { Onboard.onShelf(); boot0({ questions: this.bankServer || [], history: Store.history || {}, plan: null }); }
     catch (e) { console.error('[열공노트] 다시 구성 실패', e); location.reload(); }
+  },
+  // 책장에 있지만 문제가 비어 있는 열공노트 교재(다시 로그인·기기 변경)를 문제 서버에서 다시 받아요
+  async refill() {
+    if (!LIVE || this.refilling) return;
+    const tried = this.tried || (this.tried = new Set());  // 실패한 교재는 앱을 다시 열 때까지 또 받지 않아요
+    const miss = this.data.books.filter(b => !b.builtin && b.source === 'ygn' && !tried.has(b.id) && !BookStore.get(b.id).length);
+    if (!miss.length) return;
+    miss.forEach(b => tried.add(b.id));
+    this.refilling = true; let n = 0;
+    for (const b of miss) { try { await Catalog.get({ id: b.id, title: b.title, ver: b.ver }, null); n++; } catch (e) { console.warn('[열공노트] 교재 다시 받기 실패', b.id, e); } }
+    this.refilling = false;
+    if (n) { this.save(); try { boot0({ questions: this.bankServer || [], history: Store.history || {}, plan: null }); } catch (e) { console.error(e); } }
   },
   flash() { const m = sessionStorage.getItem(FLASH_KEY); if (m) { sessionStorage.removeItem(FLASH_KEY); setTimeout(() => UI.toast(m), 50); } },
   dday(e = this.exam()) { return e && e.examDate ? Math.ceil((stamp(e.examDate) - stamp(localDay())) / DAY) : null; },
@@ -1655,7 +1667,7 @@ const ACT = {
     const wipe = async () => {
       Prog.state = Prog.blank(); Prog.save(); clearTimeout(Prog.timer); Prog.saving = false; Prog.flush();  // 서버(드라이브)의 학습카드도 비워요
       try { if (window.YG_APP) await Promise.race([window.YG_APP.flush(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', RESET_KEY];
+      const keep = ['yg-app-exec-url', 'yg-app-owner-key', 'yg-app-login-asked', 'yg-app-queue', 'yg-cloud-email', 'yg-cloud-ids', 'yg-profile-owner', 'yeolgong-device-id', RESET_KEY];  // 로그인·기기 정보는 남겨요
       store(RESET_KEY, Date.now());  // 서버에 남은 예전 학습카드가 다시 들어오지 않게
       try { Object.keys(localStorage).filter(k => !keep.includes(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
       try { for (const k of await caches.keys()) if (!/^yg-data/.test(k)) await caches.delete(k); } catch (e) {}
@@ -2847,7 +2859,9 @@ const Fresh = {
     const d = this.pending; if (!d || !Store.ready || UI.view === 'solve') return;
     this.pending = null;
     if (d.questions) { try { boot0({ questions: d.questions, history: d.history || Store.history, plan: null }); UI.toast(`새 문제를 반영했어요 (${d.questions.length}문제)`); return; } catch (e) { console.error('[열공노트] 새 문제 반영 실패', e); } }
-    if (d.history) { Store.history = d.history; UI.render(); }
+    if (d.plan) Prog.adopt(d.plan);   // 드라이브(서버)의 학습 위치가 더 최신이면 반영 (다른 기기·다시 로그인)
+    if (d.history) Store.history = d.history;
+    if (d.plan || d.history) UI.render();
   }
 };
 window.addEventListener('yg-data-updated', e => { Fresh.pending = e.detail; Fresh.apply(); });
@@ -2868,7 +2882,8 @@ function boot0(data) {
   if (Rec.pending) Rec.send();
   UI.render();
   Shelf.flash();
-  setTimeout(() => Help.flush(), 3000);   // 못 보낸 오류신고 다시 보내기 + 신고 보상 받기
+  setTimeout(() => Help.flush(), 3000);
+  setTimeout(() => Shelf.refill(), 500);  // 다시 로그인한 뒤 비어 있는 열공노트 교재 다시 받기   // 못 보낸 오류신고 다시 보내기 + 신고 보상 받기
 }
 function fail(e) { Store.error = String(e?.message || e || '알 수 없는 오류'); UI.render(); }
 window.addEventListener('error', e => { if (!Store.ready && !Store.error) { Store.error = '스크립트 오류: ' + (e.message || e.error); UI.render(); } });

@@ -146,6 +146,18 @@ const Shelf = {
     try { Onboard.onShelf(); boot0({ questions: this.bankServer || [], history: Store.history || {}, plan: null }); }
     catch (e) { console.error('[열공노트] 다시 구성 실패', e); location.reload(); }
   },
+  // 책장에 있지만 문제가 비어 있는 열공노트 교재(다시 로그인·기기 변경)를 문제 서버에서 다시 받아요
+  async refill() {
+    if (!LIVE || this.refilling) return;
+    const tried = this.tried || (this.tried = new Set());  // 실패한 교재는 앱을 다시 열 때까지 또 받지 않아요
+    const miss = this.data.books.filter(b => !b.builtin && b.source === 'ygn' && !tried.has(b.id) && !BookStore.get(b.id).length);
+    if (!miss.length) return;
+    miss.forEach(b => tried.add(b.id));
+    this.refilling = true; let n = 0;
+    for (const b of miss) { try { await Catalog.get({ id: b.id, title: b.title, ver: b.ver }, null); n++; } catch (e) { console.warn('[열공노트] 교재 다시 받기 실패', b.id, e); } }
+    this.refilling = false;
+    if (n) { this.save(); try { boot0({ questions: this.bankServer || [], history: Store.history || {}, plan: null }); } catch (e) { console.error(e); } }
+  },
   flash() { const m = sessionStorage.getItem(FLASH_KEY); if (m) { sessionStorage.removeItem(FLASH_KEY); setTimeout(() => UI.toast(m), 50); } },
   dday(e = this.exam()) { return e && e.examDate ? Math.ceil((stamp(e.examDate) - stamp(localDay())) / DAY) : null; },
   ddayText(e) { const d = this.dday(e); return d === null ? '시험일 미정' : d > 0 ? 'D-' + d : d === 0 ? 'D-DAY' : 'D+' + (-d); },

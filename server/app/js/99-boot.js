@@ -5,7 +5,9 @@ const Fresh = {
     const d = this.pending; if (!d || !Store.ready || UI.view === 'solve') return;
     this.pending = null;
     if (d.questions) { try { boot0({ questions: d.questions, history: d.history || Store.history, plan: null }); UI.toast(`새 문제를 반영했어요 (${d.questions.length}문제)`); return; } catch (e) { console.error('[열공노트] 새 문제 반영 실패', e); } }
-    if (d.history) { Store.history = d.history; UI.render(); }
+    if (d.plan) Prog.adopt(d.plan);   // 드라이브(서버)의 학습 위치가 더 최신이면 반영 (다른 기기·다시 로그인)
+    if (d.history) Store.history = d.history;
+    if (d.plan || d.history) UI.render();
   }
 };
 window.addEventListener('yg-data-updated', e => { Fresh.pending = e.detail; Fresh.apply(); });
@@ -26,7 +28,8 @@ function boot0(data) {
   if (Rec.pending) Rec.send();
   UI.render();
   Shelf.flash();
-  setTimeout(() => Help.flush(), 3000);   // 못 보낸 오류신고 다시 보내기 + 신고 보상 받기
+  setTimeout(() => Help.flush(), 3000);
+  setTimeout(() => Shelf.refill(), 500);  // 다시 로그인한 뒤 비어 있는 열공노트 교재 다시 받기   // 못 보낸 오류신고 다시 보내기 + 신고 보상 받기
 }
 function fail(e) { Store.error = String(e?.message || e || '알 수 없는 오류'); UI.render(); }
 window.addEventListener('error', e => { if (!Store.ready && !Store.error) { Store.error = '스크립트 오류: ' + (e.message || e.error); UI.render(); } });
